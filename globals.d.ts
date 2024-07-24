@@ -1,6 +1,6 @@
 namespace NodeJS {
   interface ProcessEnv {
+    MONGODB_URI: string;
     PORT: number;
-    MONGO_URI: string;
   }
 }

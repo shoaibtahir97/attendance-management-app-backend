@@ -1,1 +1,1 @@
-export const DB_NAME = "stradford-college-london";
+const DB_NAME = "stradfordcollegelondon";

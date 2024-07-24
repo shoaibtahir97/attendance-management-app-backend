@@ -1,7 +1,5 @@
-import dotenv from "dotenv";
-import { connectDB } from "./db";
+require("dotenv").config();
+import connectDB from "./db/index.js";
 
-dotenv.config();
-
-// Connecting Database
+// Connect to Database
 connectDB();
