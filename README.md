@@ -1,6 +1,6 @@
 # attendance-management-app
 
-School Management Application using Nodejs, TypeScript and Express
+Stratford School London Web App using Nodejs, TypeScript and Express
 
 1. Installing dependencies
    <code>pnpm install</code>
