@@ -1,5 +1,7 @@
 import { Schema, model } from "mongoose";
-import jwt from "jason-";
+import jwt from "jsonwebtoken";
+import bcrypt from "bcrypt";
+
 // import mongooseAggregatePaginate from "mongoose-aggregate-paginate-v2";
 
 const userSchema = new Schema(
