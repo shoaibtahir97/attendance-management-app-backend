@@ -16,4 +16,11 @@ app.use(express.urlencoded({ extended: true, limit })); //Passing data in url qu
 app.use(express.static("public"));
 app.use(cookieParser());
 
+// Routes Import
+import studentRouter from "./routes/student.route";
+import userRouter from "./routes/user.route";
+
+app.use("/api/v1/students", studentRouter);
+app.use("/api/v1/users", userRouter);
+
 export default app;
