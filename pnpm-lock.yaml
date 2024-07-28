@@ -23,6 +23,9 @@ importers:
       mongoose:
         specifier: ^8.4.4
         version: 8.4.4
+      mongoose-aggregate-paginate-v2:
+        specifier: ^1.1.2
+        version: 1.1.2
       multer:
         specifier: 1.4.5-lts.1
         version: 1.4.5-lts.1
@@ -360,6 +363,10 @@ packages:
         optional: true
       socks:
         optional: true
+
+  mongoose-aggregate-paginate-v2@1.1.2:
+    resolution: {integrity: sha512-Ai478tHedZy3U2ITBEp2H4rQEviRan3TK4p/umlFqIzgPF1R0hNKvzzQGIb1l2h+Z32QLU3NqaoWKu4vOOUElQ==}
+    engines: {node: '>=4.0.0'}
 
   mongoose@8.4.4:
     resolution: {integrity: sha512-Nya808odIJoHP4JuJKbWA2eIaerXieu59kE8pQlvJpUBoSKWUyhLji0g1WMVaYXWmzPYXP2Jd6XdR4KJE8RELw==}
@@ -859,6 +866,8 @@ snapshots:
       '@mongodb-js/saslprep': 1.1.7
       bson: 6.8.0
       mongodb-connection-string-url: 3.0.1
+
+  mongoose-aggregate-paginate-v2@1.1.2: {}
 
   mongoose@8.4.4:
     dependencies:
