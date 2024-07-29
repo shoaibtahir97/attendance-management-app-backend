@@ -20,7 +20,7 @@ const studentSchema = new Schema(
     rollNumber: { type: Number, required: true },
     email: { type: String, required: true, unique: true, lowercase: true },
     phoneNumber: { type: Number, required: true },
-    photo: {
+    avatar: {
       type: String, //Cloudinary URL
       required: true,
     },

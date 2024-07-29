@@ -6,8 +6,10 @@ const userSchema = new Schema(
   {
     firstName: { type: String, required: true },
     lastName: { type: String, required: true },
-    isAdmin: { type: Boolean, required: true, default: false },
+    email: { type: String, required: true, unique: true, lowercase: true },
     password: { type: String, required: [true, "Password is required"] },
+    isAdmin: { type: Boolean, required: true, default: false },
+    avatar: { type: String, required: true },
     refreshToken: { type: String },
   },
   { timestamps: true }
