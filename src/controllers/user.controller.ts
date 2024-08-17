@@ -4,8 +4,6 @@ import { asyncHandler } from "../utils/asyncHandler";
 import { uploadOnCloudinary } from "../utils/cloudinary";
 import { User } from "../models/user.model";
 
-interface IRegisterUser extends Request {}
-
 const registerUser = asyncHandler(async (req, res, next): Promise<any> => {
   // Check for image
   // Upload image to cloudinary
@@ -42,7 +40,7 @@ const registerUser = asyncHandler(async (req, res, next): Promise<any> => {
     password,
     email,
     isAdmin,
-    avatar: avatarImageUrl,
+    // avatar: avatarImageUrl,
   });
 
   const createdUser = await User.findById(user._id).select(
