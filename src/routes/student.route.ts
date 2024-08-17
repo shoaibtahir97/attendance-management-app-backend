@@ -1,8 +1,16 @@
 import { Router } from "express";
-import { registerStudent } from "../controllers/student.controller";
+import {
+  getStudentById,
+  getStudents,
+  registerStudent,
+} from "../controllers/student.controller.js";
 
 const router = Router();
 
-router.route("/register").post(registerStudent);
+router.route("/").get(getStudents);
+
+router.route("/:id").get(getStudentById);
+
+router.route("/").post(registerStudent);
 
 export default router;
