@@ -15,17 +15,19 @@ const studentSchema = new Schema(
       lowercase: true,
       trim: true,
     },
-    gender: { type: String, required: true },
-    dateOfBirth: { type: Date, required: true },
-    rollNumber: { type: Number, required: true },
-    email: { type: String, required: true, unique: true, lowercase: true },
+    studentId: { type: String, required: true },
     phoneNumber: { type: Number, required: true },
-    avatar: {
-      type: String, //Cloudinary URL
-      required: true,
-    },
+    gender: { type: String, required: true },
+    dateOfBirth: { type: String, required: true },
+    email: { type: String, required: true, unique: true, lowercase: true },
+    address: { type: String, required: true },
+    parentName: { type: String, required: true },
+    // avatar: {
+    //   type: String, //Cloudinary URL
+    //   required: true,
+    // },
     group: { type: Schema.Types.ObjectId, ref: "Group", required: true },
-    numOfWarningLettersIssues: [
+    numOfWarningLettersIssued: [
       {
         type: Schema.Types.ObjectId,
         ref: "WarningLetter",
