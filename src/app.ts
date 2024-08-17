@@ -19,8 +19,12 @@ app.use(cookieParser());
 // Routes Import
 import studentRouter from "./routes/student.route";
 import userRouter from "./routes/user.route";
+import { errorHandler, notFound } from "./utils/APIError";
 
-app.use("/api/v1/students", studentRouter);
 app.use("/api/v1/users", userRouter);
+app.use("/api/v1/students", studentRouter);
+
+app.use(notFound);
+app.use(errorHandler);
 
 export default app;
