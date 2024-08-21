@@ -1,4 +1,3 @@
-import { APIError } from "../utils/APIError";
 import { APIResponse } from "../utils/APIResponse";
 import { asyncHandler } from "../utils/asyncHandler";
 import { uploadOnCloudinary } from "../utils/cloudinary";
@@ -18,12 +17,12 @@ const registerUser = asyncHandler(async (req, res, next): Promise<any> => {
   if (
     [firstName, lastName, email, password].some((field) => field?.trim() === "")
   ) {
-    return new APIError(400, "All fields are required");
+    // return new APIError(400, "All fields are required");
   }
 
   // Check if user already exists - email
   const isUserExist = await User.findOne({ email });
-  if (isUserExist) return new APIError(409, "User already exist");
+  // if (isUserExist) return new APIError(409, "User already exist");
 
   // const files = req.files as { [fieldname: string]: Express.Multer.File[] };
   // const avatarLocalPath = files?.avatar?.[0]?.path;
