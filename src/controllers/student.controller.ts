@@ -2,14 +2,43 @@ import { asyncHandler } from "../utils/asyncHandler";
 import { Student } from "../models/student.model";
 import { errorHandler, notFound } from "../utils/APIError";
 import { APIResponse } from "../utils/APIResponse";
-import { User } from "../models/user.model";
 
 // @desc   Fetch all student
 // @route  GET /api/v1/students
 // @access Private
 const getStudents = asyncHandler(async (req, res): Promise<any> => {
-  const students = await Student.find({});
-  return res.json(new APIResponse(200, students));
+  const page = Number(req.query.page) || 1;
+  const recordsPerPage = Number(req.query.recordsPerPage) || 10;
+
+  const totalStudents = await Student.countDocuments();
+  const students = await Student.find()
+    .limit(recordsPerPage)
+    .skip(page * recordsPerPage);
+
+  const updatedStudents = students?.map((student, index) => ({
+    id: student._id,
+    firstName: student.firstName,
+    lastName: student.lastName,
+    studentId: student.studentId,
+    phoneNumber: student.phoneNumber,
+    emailAddress: student.emailAddress,
+    address: student.address,
+    gender: student.gender,
+    dateOfBirth: student.dateOfBirth,
+    parentName: student.parentName,
+    emergencyNumber: student.parentName,
+    numOfWarningLettersIssues: student.numOfWarningLettersIssued,
+    isActive: student.isActive,
+    registrationDate: student.createdAt,
+  }));
+
+  const response = {
+    students: updatedStudents,
+    totalRecords: totalStudents,
+    totalPages: Math.ceil(totalStudents / recordsPerPage),
+  };
+
+  return res.json(new APIResponse(200, response));
 });
 
 // @desc   Fetch a single student
@@ -17,9 +46,23 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
 // @access Private
 const getStudentById = asyncHandler(async (req, res, next): Promise<any> => {
   const student = await Student.findById(req.params.id);
-
   if (student) {
-    return res.json(new APIResponse(200, student));
+    const updatedStudent = {
+      id: student?._id,
+      firstName: student?.firstName,
+      lastName: student?.lastName,
+      studentId: student?.studentId,
+      phoneNumber: student?.phoneNumber,
+      emailAddress: student?.emailAddress,
+      address: student?.address,
+      gender: student?.gender,
+      dateOfBirth: student?.dateOfBirth,
+      parentName: student?.parentName,
+      emergencyNumber: student?.emergencyNumber,
+      isActive: student.isActive,
+      registrationDate: student.createdAt,
+    };
+    return res.json(new APIResponse(200, updatedStudent));
   } else {
     res.status(404);
     throw new Error("Resource not found");
@@ -28,17 +71,20 @@ const getStudentById = asyncHandler(async (req, res, next): Promise<any> => {
 
 // @desc   Register a student
 // @route  POST /api/v1/students
-// @access Private
+// @access Private/Admin
 const registerStudent = asyncHandler(async (req, res, next): Promise<any> => {
   // Get User details from frontend
   const {
     firstName,
     lastName,
+    studentId,
+    phoneNumber,
+    emailAddress,
+    address,
     gender,
     dateOfBirth,
-    rollNumber,
-    email,
-    phoneNumber,
+    parentName,
+    emergencyNumber,
     // group,
   } = req.body;
 
@@ -47,11 +93,14 @@ const registerStudent = asyncHandler(async (req, res, next): Promise<any> => {
     [
       firstName,
       lastName,
+      studentId,
+      phoneNumber,
+      emailAddress,
+      address,
       gender,
       dateOfBirth,
-      rollNumber,
-      email,
-      phoneNumber,
+      parentName,
+      emergencyNumber,
       // group,
     ].some((field) => field?.trim() === "")
   ) {
@@ -61,7 +110,7 @@ const registerStudent = asyncHandler(async (req, res, next): Promise<any> => {
 
   // Check if the student already exist in DB
   const isStudentRegistered = await Student?.findOne({
-    $or: [{ email }, { phoneNumber }, { rollNumber }],
+    $or: [{ emailAddress }, { phoneNumber }, { studentId }],
   });
   if (isStudentRegistered) {
     res.status(409);
@@ -72,17 +121,75 @@ const registerStudent = asyncHandler(async (req, res, next): Promise<any> => {
   const student = await Student.create({
     firstName,
     lastName,
-    email,
-    dateOfBirth,
-    gender,
+    studentId,
     phoneNumber,
+    emailAddress,
+    address,
+    gender,
+    dateOfBirth,
+    parentName,
+    emergencyNumber,
     // group,
-    rollNumber,
   });
 
   return res.json(
-    new APIResponse(200, student, "Student registered successfully")
+    new APIResponse(200, null, "Student registered successfully")
   );
 });
 
-export { getStudents, getStudentById, registerStudent };
+// @desc Update a student
+// @route PUT /api/v1/students/:id
+// @access Private/Admin
+const updateStudent = asyncHandler(async (req, res, next): Promise<any> => {
+  const updatedStudent = await Student.findByIdAndUpdate(
+    req.params.id,
+    req.body,
+    { new: true }
+  );
+  if (updatedStudent) {
+    return res.json(new APIResponse(200, null, "Student updated successfully"));
+  } else {
+    res.status(404);
+    throw new Error("Resource not found");
+  }
+});
+
+// @desc Toggle Student Status
+// @route PATCH /api/v1/students/:id
+// @access Private/Admin
+const toggleStudentStatus = asyncHandler(
+  async (req, res, next): Promise<any> => {
+    const { isActive } = req.body;
+    console.log("body", req.body);
+    console.log("params", req.params.id);
+
+    const student = await Student.findOneAndUpdate(
+      { _id: req.params.id },
+      { isActive },
+      {
+        new: true,
+      }
+    );
+    console.log("student", student);
+    if (student) {
+      return res.json(
+        new APIResponse(
+          200,
+          student,
+          `${student.isActive ? "Activated" : "Deactivated"} student successfully`
+        )
+      );
+    } else {
+      res.status(404);
+      throw new Error("Resource not found");
+    }
+  }
+);
+
+export {
+  getStudents,
+  getStudentById,
+  registerStudent,
+  updateStudent,
+  toggleStudentStatus,
+};
