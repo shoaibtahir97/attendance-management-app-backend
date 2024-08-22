@@ -9,9 +9,11 @@ import { APIResponse } from "../utils/APIResponse";
 const getStudents = asyncHandler(async (req, res): Promise<any> => {
   const page = Number(req.query.page) - 1 || 0;
   const recordsPerPage = Number(req.query.recordsPerPage) || 10;
+  const queryObj = {};
 
   const totalStudents = await Student.countDocuments();
-  const students = await Student.find()
+  const filteredStudents = await Student.countDocuments(queryObj);
+  const students = await Student.find(queryObj)
     .limit(recordsPerPage)
     .skip(page * recordsPerPage);
 
@@ -34,7 +36,8 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
 
   const response = {
     students: updatedStudents,
-    totalRecords: totalStudents,
+    totalRecordsCount: totalStudents,
+    filteredRecordsCount: filteredStudents,
     totalPages: Math.ceil(totalStudents / recordsPerPage),
   };
 
