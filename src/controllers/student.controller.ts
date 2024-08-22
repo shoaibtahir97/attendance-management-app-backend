@@ -7,7 +7,7 @@ import { APIResponse } from "../utils/APIResponse";
 // @route  GET /api/v1/students
 // @access Private
 const getStudents = asyncHandler(async (req, res): Promise<any> => {
-  const page = Number(req.query.page) || 1;
+  const page = Number(req.query.page) - 1 || 0;
   const recordsPerPage = Number(req.query.recordsPerPage) || 10;
 
   const totalStudents = await Student.countDocuments();
