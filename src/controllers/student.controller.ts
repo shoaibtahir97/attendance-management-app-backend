@@ -23,11 +23,12 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
   if (studentId) queryObj.studentId = studentId;
   if (phoneNumber) queryObj.phoneNumber = phoneNumber;
 
-  console.log(queryObj);
+  console.log({ pageNum, recordsPerPageNum });
+
   const totalStudents = await Student.countDocuments();
   const filteredStudents = await Student.countDocuments(queryObj);
   const students = await Student.find(queryObj)
-    .limit(pageNum)
+    .limit(recordsPerPageNum)
     .skip(pageNum * recordsPerPageNum);
 
   const updatedStudents = students?.map((student, index) => ({
