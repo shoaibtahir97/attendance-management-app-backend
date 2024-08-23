@@ -23,8 +23,6 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
   if (studentId) queryObj.studentId = studentId;
   if (phoneNumber) queryObj.phoneNumber = phoneNumber;
 
-  console.log({ pageNum, recordsPerPageNum });
-
   const totalStudents = await Student.countDocuments();
   const filteredStudents = await Student.countDocuments(queryObj);
   const students = await Student.find(queryObj)
@@ -42,7 +40,7 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
     gender: student.gender,
     dateOfBirth: student.dateOfBirth,
     parentName: student.parentName,
-    emergencyNumber: student.parentName,
+    emergencyNumber: student.emergencyNumber,
     numOfWarningLettersIssues: student.numOfWarningLettersIssued,
     isActive: student.isActive,
     registrationDate: student.createdAt,
