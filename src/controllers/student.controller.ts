@@ -7,13 +7,28 @@ import { APIResponse } from "../utils/APIResponse";
 // @route  GET /api/v1/students
 // @access Private
 const getStudents = asyncHandler(async (req, res): Promise<any> => {
-  const page = Number(req.query.page) || 1;
-  const recordsPerPage = Number(req.query.recordsPerPage) || 10;
+  const { page, recordsPerPage, studentId, name, phoneNumber } = req.query;
+  const pageNum = Number(page) - 1 || 0;
+  const recordsPerPageNum = Number(recordsPerPage) || 10;
+  const queryObj: any = {};
 
+  if (name) {
+    queryObj.$or = [
+      { firstName: name ? new RegExp(name as string, "i") : undefined },
+      { lastName: name ? new RegExp(name as string, "i") : undefined },
+      { parentName: name ? new RegExp(name as string, "i") : undefined },
+    ].filter((condition) => condition !== undefined); // Remove undefined conditions
+  }
+
+  if (studentId) queryObj.studentId = studentId;
+  if (phoneNumber) queryObj.phoneNumber = phoneNumber;
+
+  console.log(queryObj);
   const totalStudents = await Student.countDocuments();
-  const students = await Student.find()
-    .limit(recordsPerPage)
-    .skip(page * recordsPerPage);
+  const filteredStudents = await Student.countDocuments(queryObj);
+  const students = await Student.find(queryObj)
+    .limit(pageNum)
+    .skip(pageNum * recordsPerPageNum);
 
   const updatedStudents = students?.map((student, index) => ({
     id: student._id,
@@ -34,8 +49,9 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
 
   const response = {
     students: updatedStudents,
-    totalRecords: totalStudents,
-    totalPages: Math.ceil(totalStudents / recordsPerPage),
+    totalRecordsCount: totalStudents,
+    filteredRecordsCount: filteredStudents,
+    totalPages: Math.ceil(totalStudents / recordsPerPageNum),
   };
 
   return res.json(new APIResponse(200, response));
