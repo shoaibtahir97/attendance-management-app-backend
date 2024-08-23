@@ -10,18 +10,20 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
   const { page, recordsPerPage, studentId, name, phoneNumber } = req.query;
   const pageNum = Number(page) - 1 || 0;
   const recordsPerPageNum = Number(recordsPerPage) || 10;
-  const queryObj = {
-    ...(studentId && { studentId }),
-    ...(phoneNumber && { phoneNumber }),
-    ...(name && {
-      $or: [
-        { firstName: { $regex: name as string, $options: "i" } },
-        { lastName: { $regex: name as string, $options: "i" } },
-        { parentName: { regex: name as string, $options: "i" } },
-      ],
-    }),
-  };
-  console.log("queryObj", queryObj);
+  const queryObj: any = {};
+
+  if (name) {
+    queryObj.$or = [
+      { firstName: name ? new RegExp(name as string, "i") : undefined },
+      { lastName: name ? new RegExp(name as string, "i") : undefined },
+      { parentName: name ? new RegExp(name as string, "i") : undefined },
+    ].filter((condition) => condition !== undefined); // Remove undefined conditions
+  }
+
+  if (studentId) queryObj.studentId = studentId;
+  if (phoneNumber) queryObj.phoneNumber = phoneNumber;
+
+  console.log(queryObj);
   const totalStudents = await Student.countDocuments();
   const filteredStudents = await Student.countDocuments(queryObj);
   const students = await Student.find(queryObj)
