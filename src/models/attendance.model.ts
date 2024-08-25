@@ -7,6 +7,8 @@ const attendanceSchema = new Schema(
     group: { type: Schema.Types.ObjectId, ref: "Group", required: true },
     teacher: { type: Schema.Types.ObjectId, ref: "Teacher", required: true },
     date: { type: Date, required: true },
+    startTime: { type: String, required: true },
+    endTime: { type: String, required: true },
     status: {
       type: String,
       enum: ["present", "absent", "late", "leave"],

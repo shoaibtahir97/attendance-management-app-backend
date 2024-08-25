@@ -6,9 +6,22 @@ const userSchema = new Schema(
   {
     firstName: { type: String, required: true },
     lastName: { type: String, required: true },
-    email: { type: String, required: true, unique: true, lowercase: true },
+    emailAddress: {
+      type: String,
+      required: true,
+      unique: true,
+      lowercase: true,
+    },
     password: { type: String, required: [true, "Password is required"] },
-    isAdmin: { type: Boolean, required: true, default: false },
+    phoneNumber: { type: String, required: true },
+
+    role: {
+      type: String,
+      enum: ["Teacher", "Admin"],
+      required: true,
+    },
+    subjects: [{ type: Schema.Types.ObjectId, ref: "Subject" }],
+    groups: [{ type: Schema.Types.ObjectId, ref: "Group" }],
     avatar: { type: String, required: true },
     refreshToken: { type: String },
   },

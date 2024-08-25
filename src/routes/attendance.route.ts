@@ -1,8 +1,11 @@
 import { Router } from "express";
-import markAttendance from "../controllers/attendance.controller";
+import {
+  markAttendance,
+  getAttendance,
+} from "../controllers/attendance.controller";
 
 const router = Router();
 
-router.route("/").post(markAttendance);
+router.route("/").get(getAttendance).post(markAttendance);
 
 export default router;
