@@ -1,18 +1,33 @@
-namespace NodeJS {
-  interface ProcessEnv {
-    CORS_ORIGIN: string;
-    MONGODB_URI: string;
-    NODE_ENV: string;
-    PORT: number;
+import { IUser } from "./src/models/user.model";
 
-    ACCESS_TOKEN_SECRET: string;
-    ACCESS_TOKEN_EXPIRY: string;
-    REFRESH_TOKEN_SECRET: string;
-    REFRESH_TOKEN_EXPIRY: string;
+export {};
 
-    CLOUDINARY_CLOUD_NAME: string;
-    CLOUDINARY_API_KEY: string;
-    CLOUDINARY_API_SECRET: string;
-    CLOUDINARY_URL: string;
+declare global {
+  namespace Express {
+    interface Request {
+      user: any;
+    }
+    interface Response {
+      user: any;
+    }
+  }
+
+  namespace NodeJS {
+    interface ProcessEnv {
+      CORS_ORIGIN: string;
+      MONGODB_URI: string;
+      NODE_ENV: string;
+      PORT: number;
+
+      ACCESS_TOKEN_SECRET: string;
+      ACCESS_TOKEN_EXPIRY: string;
+      REFRESH_TOKEN_SECRET: string;
+      REFRESH_TOKEN_EXPIRY: string;
+
+      CLOUDINARY_CLOUD_NAME: string;
+      CLOUDINARY_API_KEY: string;
+      CLOUDINARY_API_SECRET: string;
+      CLOUDINARY_URL: string;
+    }
   }
 }
