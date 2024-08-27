@@ -18,6 +18,9 @@
     "sourceMap": true,
     "useUnknownInCatchVariables": false,
     /* If your code doesn't run in the DOM: */
-    "lib": ["es2022"]
+    "lib": ["es2022"],
+    "typeRoots": ["./globals.d.ts", "./node_modules/@types"]
   }
+
+  // "files": ["types.d.ts"]
 }
