@@ -5,13 +5,9 @@ import { Request, Response, NextFunction } from "express";
 interface JwtPayload {
   userId: string;
 }
-interface CustomRequest extends Request {
-  user?: IUser | null;
-}
-
 // Auth Middleware
 const protect = asyncHandler(
-  async (req: CustomRequest, res: Response, next: NextFunction) => {
+  async (req: Request, res: Response, next: NextFunction) => {
     let token;
 
     token = req.cookies.jwt;
@@ -41,7 +37,7 @@ const protect = asyncHandler(
 );
 
 // Admin Middleware
-const admin = (req: CustomRequest, res: Response, next: NextFunction) => {
+const admin = (req: Request, res: Response, next: NextFunction) => {
   if (req.user && req.user.role === "Admin") {
     next();
   } else {
