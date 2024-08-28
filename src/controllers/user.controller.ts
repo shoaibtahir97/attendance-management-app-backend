@@ -1,8 +1,9 @@
 import { APIResponse } from "../utils/APIResponse";
 import { asyncHandler } from "../utils/asyncHandler";
-import { uploadOnCloudinary } from "../utils/cloudinary";
 import { User } from "../models/user.model";
 import generateToken from "../utils/generateToken";
+import { Group } from "../models/group.model";
+import { Subject } from "../models/subject.model";
 
 // @desc   Auth User and get token
 // @route  POST api/v1/users/login
@@ -10,7 +11,11 @@ import generateToken from "../utils/generateToken";
 const authUser = asyncHandler(async (req, res, next): Promise<any> => {
   const { emailAddress, password } = req.body;
 
-  if ([emailAddress, password].some((field: string) => field.trim() === "")) {
+  if (
+    [emailAddress, password].some(
+      (field: string) => field?.trim() === undefined
+    )
+  ) {
     res.status(400);
     throw new Error("All fields are required");
   }
@@ -18,8 +23,26 @@ const authUser = asyncHandler(async (req, res, next): Promise<any> => {
   const user = await User.findOne({ emailAddress });
 
   if (user && (await user.matchPassword(password))) {
-    generateToken(res, user._id as string);
-    return res.json(new APIResponse(200, user.toJSON()));
+    const userJSON = user.toJSON();
+    let groups = await Group.find({}, { _id: 1, name: 1 }).lean();
+    let subjects = await Subject.find({}, { _id: 1, name: 1 });
+
+    const groupIds = userJSON.groups?.map((groupId) => groupId.toString());
+    const subjectIds = userJSON.subjects?.map((subjectId) =>
+      subjectId.toString()
+    );
+
+    if (userJSON.role === "teacher") {
+      groups = groups.filter((group) =>
+        groupIds?.includes(group._id.toString())
+      );
+      subjects = subjects.filter((subject) =>
+        subjectIds?.includes(subject._id.toString())
+      );
+    }
+    generateToken(res, userJSON._id as string);
+
+    return res.json(new APIResponse(200, { ...userJSON, groups, subjects }));
   } else {
     res.status(401);
     throw new Error("Invalid email or password");
@@ -43,14 +66,14 @@ const registerUser = asyncHandler(async (req, res, next): Promise<any> => {
 
   if (
     [firstName, lastName, emailAddress, password, phoneNumber, role].some(
-      (item) => item.trim() === ""
+      (item) => item?.trim() === undefined
     )
   ) {
     res.status(400);
     throw new Error("All fields are required");
   }
 
-  if (role === "teacher" && (!subjects || !groups)) {
+  if (role === "teacher" && (subjects.length === 0 || groups.length === 0)) {
     res.status(400);
     throw new Error("Teacher's group and subject are required");
   }
