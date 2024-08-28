@@ -2,7 +2,7 @@ import { Subject } from "../models/subject.model";
 import { APIResponse } from "../utils/APIResponse";
 import { asyncHandler } from "../utils/asyncHandler";
 
-const createSubject = asyncHandler(async (req, res, next) => {
+const createSubject = asyncHandler(async (req, res, next): Promise<any> => {
   const { name, code, description } = req.body;
 
   if ([name, code].some((field) => field?.trim() === undefined)) {
@@ -24,4 +24,32 @@ const createSubject = asyncHandler(async (req, res, next) => {
   }
 });
 
-export { createSubject };
+const getSubjects = asyncHandler(async (req, res, next): Promise<any> => {
+  const { page, recordsPerPage, name, code } = req.query;
+  const pageNum = Number(page) - 1 || 0;
+  const recordsPerPageNum = Number(recordsPerPage) || 10;
+  const queryObj: any = {};
+  const queries = { name, code };
+
+  for (const [key, value] of Object.entries(queries)) {
+    if (value) {
+      queryObj[key] = value;
+    }
+  }
+
+  const totalSubjects = await Subject.countDocuments();
+  const filteredSubjects = await Subject.countDocuments(queryObj);
+  const subjects = await Subject.find(queryObj)
+    .limit(recordsPerPageNum)
+    .skip(pageNum * recordsPerPageNum);
+
+  const response = {
+    totalSubjects,
+    filteredSubjects,
+    subjects,
+  };
+
+  return res.json(new APIResponse(200, response));
+});
+
+export { createSubject, getSubjects };
