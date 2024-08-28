@@ -1,0 +1,61 @@
+import { Subject } from "../models/subject.model";
+import { APIResponse } from "../utils/APIResponse";
+import { asyncHandler } from "../utils/asyncHandler";
+
+// @desc Create Subject
+// @route POST /api/v1/subjects
+// @access Private/Admin
+const createSubject = asyncHandler(async (req, res, next): Promise<any> => {
+  const { name, code, description } = req.body;
+
+  if ([name, code].some((field) => field?.trim() === undefined)) {
+    res.status(400);
+    throw new Error("All fields are required");
+  }
+
+  const subject = await Subject.create({
+    name,
+    code,
+    description,
+  });
+
+  if (subject) {
+    res.json(new APIResponse(200, subject, "Subject created successfully"));
+  } else {
+    res.status(400);
+    throw new Error("Invalid data");
+  }
+});
+
+// @desc Get all Subjects
+// @route GET /api/v1/subjects
+// @access Private
+const getSubjects = asyncHandler(async (req, res, next): Promise<any> => {
+  const { page, recordsPerPage, name, code } = req.query;
+  const pageNum = Number(page) - 1 || 0;
+  const recordsPerPageNum = Number(recordsPerPage) || 10;
+  const queryObj: any = {};
+  const queries = { name, code };
+
+  for (const [key, value] of Object.entries(queries)) {
+    if (value) {
+      queryObj[key] = value;
+    }
+  }
+
+  const totalSubjects = await Subject.countDocuments();
+  const filteredSubjects = await Subject.countDocuments(queryObj);
+  const subjects = await Subject.find(queryObj)
+    .limit(recordsPerPageNum)
+    .skip(pageNum * recordsPerPageNum);
+
+  const response = {
+    totalSubjects,
+    filteredSubjects,
+    subjects,
+  };
+
+  return res.json(new APIResponse(200, response));
+});
+
+export { createSubject, getSubjects };

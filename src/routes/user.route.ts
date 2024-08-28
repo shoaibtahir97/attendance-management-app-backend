@@ -10,22 +10,28 @@ import {
   updateUserById,
   deleteUser,
 } from "../controllers/user.controller";
-// import { upload } from "../middlewares/multer.middleware";
+import { protect, admin } from "../middlewares/auth.middleware";
 
 const router = Router();
 
-// router.route("/register").post(
-//   // upload.fields([{ name: "avatar", maxCount: 1 }]),
-//   registerUser
-// );
-router.post("/login", authUser);
+router.post("/auth", authUser);
 
-router.route("/").post(registerUser).get(getUsers);
+router
+  .route("/")
+  .post(protect, admin, registerUser)
+  .get(protect, admin, getUsers);
 
-router.post("/logout", logoutUser);
+router.post("/logout", protect, logoutUser);
 
-router.route("/profile").get(getUserProfile).put(updateUserProfile);
+router
+  .route("/profile")
+  .get(protect, getUserProfile)
+  .put(protect, updateUserProfile);
 
-router.route("/:id").get(getUserById).put(updateUserById).delete(deleteUser);
+router
+  .route("/:id")
+  .get(protect, admin, getUserById)
+  .put(protect, admin, updateUserById)
+  .delete(protect, admin, deleteUser);
 
 export default router;
