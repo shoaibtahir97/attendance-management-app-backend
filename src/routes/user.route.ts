@@ -16,7 +16,10 @@ const router = Router();
 
 router.post("/auth", authUser);
 
-router.route("/").post(registerUser).get(protect, admin, getUsers);
+router
+  .route("/")
+  .post(protect, admin, registerUser)
+  .get(protect, admin, getUsers);
 
 router.post("/logout", protect, logoutUser);
 

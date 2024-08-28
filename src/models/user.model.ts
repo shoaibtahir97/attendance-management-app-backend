@@ -53,6 +53,15 @@ userSchema.methods.matchPassword = async function (
   });
 };
 
+userSchema.methods.toJSON = function () {
+  const user = this;
+  const userObject = user.toObject();
+
+  delete userObject.password;
+
+  return userObject;
+};
+
 userSchema.pre<IUser>("save", async function (next) {
   if (!this.isModified("password")) return next();
 

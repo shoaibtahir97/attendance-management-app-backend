@@ -1,7 +1,7 @@
 import { APIResponse } from "../utils/APIResponse";
 import { asyncHandler } from "../utils/asyncHandler";
 import { uploadOnCloudinary } from "../utils/cloudinary";
-import { IUser, User } from "../models/user.model";
+import { User } from "../models/user.model";
 import generateToken from "../utils/generateToken";
 
 // @desc   Auth User and get token
@@ -19,7 +19,7 @@ const authUser = asyncHandler(async (req, res, next): Promise<any> => {
 
   if (user && (await user.matchPassword(password))) {
     generateToken(res, user._id as string);
-    return res.json(new APIResponse(200, user));
+    return res.json(new APIResponse(200, user.toJSON()));
   } else {
     res.status(401);
     throw new Error("Invalid email or password");
@@ -49,7 +49,7 @@ const registerUser = asyncHandler(async (req, res, next): Promise<any> => {
     res.status(400);
     throw new Error("All fields are required");
   }
-  console.log({ subjects, groups, role });
+
   if (role === "teacher" && (!subjects || !groups)) {
     res.status(400);
     throw new Error("Teacher's group and subject are required");
@@ -108,7 +108,7 @@ const getUserProfile = asyncHandler(async (req, res, next): Promise<any> => {
     throw new Error("Resource not found");
   }
 
-  return res.json(new APIResponse(200, user));
+  return res.json(new APIResponse(200, user.toJSON()));
 });
 
 // @desc   Update User Profile
@@ -133,7 +133,7 @@ const updateUserProfile = asyncHandler(async (req, res, next): Promise<any> => {
     console.log("user", user);
     const updatedUser = await user.save();
 
-    res.json(new APIResponse(200, updatedUser));
+    res.json(new APIResponse(200, updatedUser.toJSON()));
   } else {
     res.status(404);
     throw new Error("Resource not found");
@@ -144,7 +144,39 @@ const updateUserProfile = asyncHandler(async (req, res, next): Promise<any> => {
 // @route  GET api/v1/users
 // @access Private/Admin
 const getUsers = asyncHandler(async (req, res, next): Promise<any> => {
-  res.send("Get Users");
+  const { page, recordsPerPage, name, phoneNumber, role, groups, subjects } =
+    req.query;
+  const pageNum = Number(page) - 1 || 0;
+  const recordsPerPageNum = Number(recordsPerPage) || 10;
+  const queryObj: any = {};
+  const queries = { phoneNumber, role, groups, subjects };
+
+  for (const [key, value] of Object.entries(queries)) {
+    if (value) {
+      queryObj[key] = value;
+    }
+  }
+
+  if (name) {
+    queryObj.$or = [
+      { firstName: name ? new RegExp(name as string, "i") : undefined },
+      { lastName: name ? new RegExp(name as string, "i") : undefined },
+    ].filter((condition) => condition !== undefined); // Remove undefined conditions
+  }
+
+  const totalUsers = await User.countDocuments();
+  const filteredUsers = await User.countDocuments(queryObj);
+  const users = await User.find(queryObj)
+    .limit(recordsPerPageNum)
+    .skip(pageNum * recordsPerPageNum);
+
+  const response = {
+    totalUsers,
+    filteredUsers,
+    users: users.map((user) => user.toJSON()),
+  };
+
+  return res.json(new APIResponse(200, response));
 });
 
 // @desc   Get User by Id
