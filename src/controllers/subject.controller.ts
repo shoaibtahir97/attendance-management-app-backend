@@ -2,6 +2,9 @@ import { Subject } from "../models/subject.model";
 import { APIResponse } from "../utils/APIResponse";
 import { asyncHandler } from "../utils/asyncHandler";
 
+// @desc Create Subject
+// @route POST /api/v1/subjects
+// @access Private/Admin
 const createSubject = asyncHandler(async (req, res, next): Promise<any> => {
   const { name, code, description } = req.body;
 
@@ -24,6 +27,9 @@ const createSubject = asyncHandler(async (req, res, next): Promise<any> => {
   }
 });
 
+// @desc Get all Subjects
+// @route GET /api/v1/subjects
+// @access Private
 const getSubjects = asyncHandler(async (req, res, next): Promise<any> => {
   const { page, recordsPerPage, name, code } = req.query;
   const pageNum = Number(page) - 1 || 0;
