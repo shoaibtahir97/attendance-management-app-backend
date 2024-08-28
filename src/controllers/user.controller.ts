@@ -49,7 +49,7 @@ const registerUser = asyncHandler(async (req, res, next): Promise<any> => {
     res.status(400);
     throw new Error("All fields are required");
   }
-  console.log({ subjects, groups, role });
+
   if (role === "teacher" && (!subjects || !groups)) {
     res.status(400);
     throw new Error("Teacher's group and subject are required");
@@ -175,6 +175,7 @@ const getUsers = asyncHandler(async (req, res, next): Promise<any> => {
     filteredUsers,
     users: users.map((user) => user.toJSON()),
   };
+
   return res.json(new APIResponse(200, response));
 });
 
