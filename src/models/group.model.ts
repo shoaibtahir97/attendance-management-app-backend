@@ -6,6 +6,11 @@ const groupSchema = new Schema(
     academicYear: { type: String, required: true, trim: true },
     subjects: [{ type: Schema.Types.ObjectId, ref: "Subject", required: true }],
     isActive: { type: Boolean, default: true },
+    timeTable: {
+      type: Schema.Types.ObjectId,
+      ref: "TimeTable",
+      required: true,
+    },
   },
   { timestamps: true }
 );

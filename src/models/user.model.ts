@@ -2,6 +2,10 @@ import { Schema, model } from "mongoose";
 import bcrypt from "bcrypt";
 import { Document } from "mongoose";
 
+interface AdminResponse {
+  _id: string;
+  name: string;
+}
 export interface IUser extends Document {
   firstName: string;
   lastName: string;
@@ -9,8 +13,8 @@ export interface IUser extends Document {
   password: string;
   phoneNumber: string;
   role: string;
-  subjects?: string[];
-  groups?: string[];
+  subjects?: string[] | AdminResponse[];
+  groups?: string[] | AdminResponse[];
   matchPassword(enteredPassword: string): Promise<boolean>;
 }
 

@@ -29,11 +29,7 @@ const studentSchema = new Schema(
     dateOfBirth: { type: String, required: true },
     parentName: { type: String, required: true },
     emergencyNumber: { type: String, required: true },
-    // avatar: {
-    //   type: String, //Cloudinary URL
-    //   required: true,
-    // },
-    // group: { type: Schema.Types.ObjectId, ref: "Group", required: true },
+    group: { type: Schema.Types.ObjectId, ref: "Group", required: true },
     numOfWarningLettersIssued: [
       {
         type: Schema.Types.ObjectId,

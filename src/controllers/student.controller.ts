@@ -7,10 +7,18 @@ import { APIResponse } from "../utils/APIResponse";
 // @route  GET /api/v1/students
 // @access Private
 const getStudents = asyncHandler(async (req, res): Promise<any> => {
-  const { page, recordsPerPage, studentId, name, phoneNumber } = req.query;
+  const { page, recordsPerPage, studentId, name, phoneNumber, group } =
+    req.query;
   const pageNum = Number(page) - 1 || 0;
   const recordsPerPageNum = Number(recordsPerPage) || 10;
+  const queries = { studentId, phoneNumber, group };
   const queryObj: any = {};
+
+  for (const [key, value] of Object.entries(queries)) {
+    if (value) {
+      queryObj[key] = value;
+    }
+  }
 
   if (name) {
     queryObj.$or = [
@@ -19,9 +27,6 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
       { parentName: name ? new RegExp(name as string, "i") : undefined },
     ].filter((condition) => condition !== undefined); // Remove undefined conditions
   }
-
-  if (studentId) queryObj.studentId = studentId;
-  if (phoneNumber) queryObj.phoneNumber = phoneNumber;
 
   const totalStudents = await Student.countDocuments();
   const filteredStudents = await Student.countDocuments(queryObj);
@@ -44,6 +49,7 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
     numOfWarningLettersIssues: student.numOfWarningLettersIssued,
     isActive: student.isActive,
     registrationDate: student.createdAt,
+    group: student.group,
   }));
 
   const response = {
@@ -76,6 +82,7 @@ const getStudentById = asyncHandler(async (req, res, next): Promise<any> => {
       emergencyNumber: student?.emergencyNumber,
       isActive: student.isActive,
       registrationDate: student.createdAt,
+      group: student.group,
     };
     return res.json(new APIResponse(200, updatedStudent));
   } else {
@@ -100,7 +107,7 @@ const registerStudent = asyncHandler(async (req, res, next): Promise<any> => {
     dateOfBirth,
     parentName,
     emergencyNumber,
-    // group,
+    group,
   } = req.body;
 
   // Validation for empty fields
@@ -116,7 +123,7 @@ const registerStudent = asyncHandler(async (req, res, next): Promise<any> => {
       dateOfBirth,
       parentName,
       emergencyNumber,
-      // group,
+      group,
     ].some((field) => field?.trim() === "")
   ) {
     res.status(400);
@@ -127,6 +134,7 @@ const registerStudent = asyncHandler(async (req, res, next): Promise<any> => {
   const isStudentRegistered = await Student?.findOne({
     $or: [{ emailAddress }, { phoneNumber }, { studentId }],
   });
+
   if (isStudentRegistered) {
     res.status(409);
     throw new Error("Student already registered");
@@ -144,7 +152,7 @@ const registerStudent = asyncHandler(async (req, res, next): Promise<any> => {
     dateOfBirth,
     parentName,
     emergencyNumber,
-    // group,
+    group,
   });
 
   return res.json(
@@ -161,8 +169,11 @@ const updateStudent = asyncHandler(async (req, res, next): Promise<any> => {
     req.body,
     { new: true }
   );
+
   if (updatedStudent) {
-    return res.json(new APIResponse(200, null, "Student updated successfully"));
+    return res.json(
+      new APIResponse(200, updatedStudent, "Student updated successfully")
+    );
   } else {
     res.status(404);
     throw new Error("Resource not found");
@@ -175,8 +186,6 @@ const updateStudent = asyncHandler(async (req, res, next): Promise<any> => {
 const toggleStudentStatus = asyncHandler(
   async (req, res, next): Promise<any> => {
     const { isActive } = req.body;
-    console.log("body", req.body);
-    console.log("params", req.params.id);
 
     const student = await Student.findOneAndUpdate(
       { _id: req.params.id },
@@ -185,7 +194,7 @@ const toggleStudentStatus = asyncHandler(
         new: true,
       }
     );
-    console.log("student", student);
+
     if (student) {
       return res.json(
         new APIResponse(
