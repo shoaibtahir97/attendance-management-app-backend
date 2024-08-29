@@ -3,6 +3,7 @@ import { Attendance } from "../models/attendance.model";
 import { Student } from "../models/student.model";
 import { APIResponse } from "../utils/APIResponse";
 import { asyncHandler } from "../utils/asyncHandler";
+import { Request, Response, NextFunction } from "express";
 
 const getAttendance = asyncHandler(async (req, res): Promise<any> => {
   const { date, subject, group } = req.body;
@@ -31,54 +32,52 @@ const getAttendance = asyncHandler(async (req, res): Promise<any> => {
   };
 });
 
-const markAttendance = asyncHandler(async (req, res): Promise<any> => {
-  const { subject, group, teacher, date, attendanceRecords } = req.body;
+const markAttendance = asyncHandler(
+  async (req: Request, res: Response): Promise<any> => {
+    console.log("RequestId", req.user);
+    const {
+      subject,
+      group,
+      date,
+      teacher,
+      startTime,
+      endTime,
+      attendanceRecords,
+    } = req.body;
 
-  const isAttendanceMarked = await Attendance.findOne({ group, subject, date });
-
-  if (isAttendanceMarked) {
-    res.status(409);
-    throw new Error("Attendance is already marked");
-  }
-
-  const attendanceWithMissingStatus = attendanceRecords.filter(
-    (attendanceRecord: AttendanceRecord) => {
-      attendanceRecord.reason !== "present" && attendanceRecord.reason === "";
+    if (
+      [subject, group, date, startTime, endTime].some(
+        (field) => field?.trim() === ""
+      )
+    ) {
+      res.status(400);
+      throw new Error("All fields are required");
     }
-  );
 
-  if (attendanceWithMissingStatus.length > 0) {
-    const studentNames: string[] = attendanceWithMissingStatus.map(
-      (item: AttendanceRecord) =>
-        Student.find({ _id: item.studentId }, { firstName: 1, _id: 0 })
-    );
-    res.status(400);
-    throw new Error(
-      `Absence reason is missing for following students: \n ${studentNames.join(",")}`
-    );
-  }
+    const isAttendanceMarked = await Attendance.findOne({
+      group,
+      subject,
+      date,
+    });
 
-  const attendancePromises = attendanceRecords.map(
-    async (attendanceRecord: AttendanceRecord) => {
-      const attendance = new Attendance({
-        student: attendanceRecord.studentId,
-        subject,
-        group,
-        teacher,
-        date,
-        status: attendanceRecord.status,
-        ...(attendanceRecord.status !== "present"
-          ? { reason: attendanceRecord.reason }
-          : { reason: undefined }),
-      });
-      console.log("attendance", attendance);
-      await attendance.save();
+    if (isAttendanceMarked) {
+      res.status(409);
+      throw new Error("Attendance is already marked");
     }
-  );
-  console.log("attendancePromises", attendancePromises);
-  await Promise.all(attendancePromises);
 
-  return res.json(new APIResponse(200, "Attendance marked successfully"));
-});
+    const attendance = new Attendance({
+      subject,
+      group,
+      teacher,
+      date,
+      startTime,
+      endTime,
+      records: attendanceRecords,
+    });
+
+    await attendance.save();
+    return res.json(new APIResponse(200, "Attendance marked successfully"));
+  }
+);
 
 export { getAttendance, markAttendance };
