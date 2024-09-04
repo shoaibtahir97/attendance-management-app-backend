@@ -72,7 +72,7 @@ const registerUser = asyncHandler(async (req, res, next): Promise<any> => {
     res.status(400);
     throw new Error("All fields are required");
   }
-
+  
   if (role === "teacher" && (subjects.length === 0 || groups.length === 0)) {
     res.status(400);
     throw new Error("Teacher's group and subject are required");
