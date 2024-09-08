@@ -6,11 +6,13 @@ import {
   getGroupById,
   updateGroup,
   toggleGroupStatus,
+  getGroupsList,
 } from "../controllers/group.controller";
 
 const router = Router();
 
 router.route("/").post(protect, admin, createGroup).get(protect, getGroups);
+router.route("/list").get(protect, getGroupsList);
 
 router
   .route("/:id")

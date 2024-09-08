@@ -151,7 +151,7 @@ const toggleGroupStatus = asyncHandler(async (req, res, next): Promise<any> => {
       new APIResponse(
         200,
         group,
-        `${group.isActive ? "Activated" : "Deactivated"} group successfully`
+        `${group?.isActive ? "Activated" : "Deactivated"} group successfully`
       )
     );
   } else {
@@ -160,4 +160,25 @@ const toggleGroupStatus = asyncHandler(async (req, res, next): Promise<any> => {
   }
 });
 
-export { createGroup, getGroups, getGroupById, updateGroup, toggleGroupStatus };
+// @desc Get all Groups List
+// @route GET /api/v1/groups/list
+// @access Private
+const getGroupsList = asyncHandler(async (req, res, next): Promise<any> => {
+  const groups = await Group.find({}, { name: 1 });
+
+  const response = groups.map((group) => ({
+    value: group?._id,
+    label: group?.name,
+  }));
+
+  res.json(new APIResponse(200, response));
+});
+
+export {
+  createGroup,
+  getGroups,
+  getGroupById,
+  updateGroup,
+  toggleGroupStatus,
+  getGroupsList,
+};
