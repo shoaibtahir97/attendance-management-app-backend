@@ -9,6 +9,7 @@ import {
   getUserById,
   updateUserById,
   deleteUser,
+  getUsersList,
 } from "../controllers/user.controller";
 import { protect, admin } from "../middlewares/auth.middleware";
 
@@ -27,6 +28,8 @@ router
   .route("/profile")
   .get(protect, getUserProfile)
   .put(protect, updateUserProfile);
+
+router.route("/list").get(protect, getUsersList);
 
 router
   .route("/:id")

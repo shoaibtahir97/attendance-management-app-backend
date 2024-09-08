@@ -1,3 +1,4 @@
+import { request } from "http";
 import { Subject } from "../models/subject.model";
 import { APIResponse } from "../utils/APIResponse";
 import { asyncHandler } from "../utils/asyncHandler";
@@ -58,4 +59,18 @@ const getSubjects = asyncHandler(async (req, res, next): Promise<any> => {
   return res.json(new APIResponse(200, response));
 });
 
-export { createSubject, getSubjects };
+// @desc Get all Subjects List
+// @route GET /api/v1/subjects/list
+// @access Private
+const getSubjectsList = asyncHandler(async (req, res, next): Promise<any> => {
+  const subjects = await Subject.find({}, { name: 1 });
+
+  const response = subjects.map((subject) => ({
+    value: subject?._id,
+    label: subject?.name,
+  }));
+
+  res.json(new APIResponse(200, response));
+});
+
+export { createSubject, getSubjects, getSubjectsList };

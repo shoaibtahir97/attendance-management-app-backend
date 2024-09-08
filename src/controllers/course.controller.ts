@@ -1,0 +1,110 @@
+import { Course } from "../models/course.model";
+import { Group } from "../models/group.model";
+import { APIResponse } from "../utils/APIResponse";
+import { asyncHandler } from "../utils/asyncHandler";
+
+// @desc   Fetch all courses
+// @route  GET /api/v1/courses
+// @access Private
+const getCourses = asyncHandler(async (req, res, next): Promise<any> => {
+  const { name, id, page, recordsPerPage } = req.query;
+  const pageNum = Number(page) - 1 || 0;
+  const recordsPerPageNum = Number(recordsPerPage) || 10;
+  const queries = { name, id };
+  const queryObj: any = {};
+
+  for (const [key, value] of Object.entries(queries)) {
+    if (value) {
+      queryObj[key] = value;
+    }
+  }
+
+  const totalCourses = await Course.countDocuments();
+  const filteredCourses = await Course.countDocuments(queryObj);
+  const courses = await Course.find(queryObj)
+    .limit(recordsPerPageNum)
+    .skip(pageNum * recordsPerPageNum);
+
+  const response = {
+    courses: courses,
+    totalRecordsCount: totalCourses,
+    filteredRecordsCount: filteredCourses,
+    totalPages: Math.ceil(totalCourses / recordsPerPageNum),
+  };
+
+  return res.json(new APIResponse(200, response));
+});
+
+// @desc   Create a course
+// @route  POST /api/v1/courses
+// @access Private/Admin
+const createCourse = asyncHandler(async (req, res, next) => {
+  let { name, code, modules } = req.body;
+
+  if ([name, code].some((field) => field?.trim() === undefined)) {
+    res.status(400);
+    throw new Error("All fields are required");
+  }
+
+  if (modules.length === 0) {
+    res.status(400);
+    throw new Error("Module is required");
+  }
+
+  name = name?.toLowerCase();
+
+  const isCourseExist = await Course.findOne({ name, code });
+
+  if (isCourseExist) {
+    res.status(400);
+    throw new Error("Course already exists");
+  }
+
+  const course = await Course.create({
+    name,
+    code,
+    modules,
+  });
+
+  if (course) {
+    res.json(new APIResponse(200, course, "Course created successfully"));
+  } else {
+    res.status(400);
+    throw new Error("Invalid data");
+  }
+});
+
+// @desc   Fetch a single course
+// @route  GET /api/v1/courses/:id
+// @access Private
+const getCourseById = asyncHandler(async (req, res, next): Promise<any> => {
+  const course = await Course.findById(req.params.id);
+  if (course) {
+    return res.json(new APIResponse(200, course));
+  } else {
+    res.status(404);
+    throw new Error("Resource not found");
+  }
+});
+
+// @desc Update a course
+// @route PUT /api/v1/students/:id
+// @access Private/Admin
+const updateCourse = asyncHandler(async (req, res, next): Promise<any> => {
+  const updatedCourse = await Course.findByIdAndUpdate(
+    req.params.id,
+    req.body,
+    { new: true }
+  );
+
+  if (updatedCourse) {
+    return res.json(
+      new APIResponse(200, updatedCourse, "Course updated successfully")
+    );
+  } else {
+    res.status(404);
+    throw new Error("Resource not found");
+  }
+});
+
+export { createCourse, getCourses, getCourseById, updateCourse };
