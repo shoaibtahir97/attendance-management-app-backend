@@ -72,7 +72,7 @@ const registerUser = asyncHandler(async (req, res, next): Promise<any> => {
     res.status(400);
     throw new Error("All fields are required");
   }
-  
+
   if (role === "teacher" && (subjects.length === 0 || groups.length === 0)) {
     res.status(400);
     throw new Error("Teacher's group and subject are required");
@@ -223,6 +223,21 @@ const deleteUser = asyncHandler(async (req, res, next): Promise<any> => {
   res.send("Delete User");
 });
 
+// @desc Get Users List
+// @route GET api/v1/users/list
+// @access Private
+const getUsersList = asyncHandler(async (req, res, next) => {
+  const { role } = req.query;
+
+  const users = await User.find({ role }, { firstName: 1, lastName: 1 });
+
+  const response = users.map((user) => ({
+    value: user._id,
+    label: `${user.firstName} ${user.lastName}`,
+  }));
+  res.json(new APIResponse(200, response));
+});
+
 export {
   authUser,
   registerUser,
@@ -233,4 +248,5 @@ export {
   getUserById,
   updateUserById,
   deleteUser,
+  getUsersList,
 };
