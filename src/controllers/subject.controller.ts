@@ -59,6 +59,26 @@ const getSubjects = asyncHandler(async (req, res, next): Promise<any> => {
   return res.json(new APIResponse(200, response));
 });
 
+// @desc Update a student
+// @route PUT /api/v1/students/:id
+// @access Private/Admin
+const updateSubject = asyncHandler(async (req, res, next): Promise<any> => {
+  const updatedSubject = await Subject.findByIdAndUpdate(
+    req.params.id,
+    req.body,
+    { new: true }
+  );
+
+  if (updatedSubject) {
+    return res.json(
+      new APIResponse(200, updatedSubject, "Subject updated successfully")
+    );
+  } else {
+    res.status(404);
+    throw new Error("Resource not found");
+  }
+});
+
 // @desc Get all Subjects List
 // @route GET /api/v1/subjects/list
 // @access Private
@@ -73,4 +93,4 @@ const getSubjectsList = asyncHandler(async (req, res, next): Promise<any> => {
   res.json(new APIResponse(200, response));
 });
 
-export { createSubject, getSubjects, getSubjectsList };
+export { createSubject, getSubjects, getSubjectsList, updateSubject };

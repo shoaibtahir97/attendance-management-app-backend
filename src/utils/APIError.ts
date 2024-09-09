@@ -51,7 +51,8 @@ const errorHandler = (
   res.status(statusCode).json({
     status: statusCode,
     message,
-    stack: "🎂",
+    stack: err.stack,
+    // stack: "🎂",
   });
 };
 
