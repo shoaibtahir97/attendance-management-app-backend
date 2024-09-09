@@ -4,6 +4,7 @@ import { errorHandler, notFound } from "../utils/APIError";
 import { APIResponse } from "../utils/APIResponse";
 import { Group } from "../models/group.model";
 import { Document } from "mongoose";
+import { Course } from "../models/course.model";
 
 // @desc   Fetch all student
 // @route  GET /api/v1/students
@@ -38,13 +39,20 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
 
   const updatedStudents = await Promise.all(
     students.map(async (student) => {
-      const group = await Group.findOne(
+      const groupName = await Group.findOne(
         { _id: student.group },
         { name: 1, _id: 0 }
       ).exec();
+      const course = await Course.findOne(
+        { _id: student.courseName },
+        { name: 1, _id: 0 }
+      ).exec();
+      const group = groupName ? groupName.get("name") : null;
+      const courseName = course ? course.get("name") : null;
       return {
-        ...student,
-        group: group ? group?.name : null,
+        ...student.toObject(),
+        group,
+        courseName,
       };
     })
   );
