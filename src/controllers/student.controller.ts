@@ -2,6 +2,8 @@ import { asyncHandler } from "../utils/asyncHandler";
 import { Student } from "../models/student.model";
 import { errorHandler, notFound } from "../utils/APIError";
 import { APIResponse } from "../utils/APIResponse";
+import { Group } from "../models/group.model";
+import { Document } from "mongoose";
 
 // @desc   Fetch all student
 // @route  GET /api/v1/students
@@ -34,8 +36,21 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
     .limit(recordsPerPageNum)
     .skip(pageNum * recordsPerPageNum);
 
+  const updatedStudents = await Promise.all(
+    students.map(async (student) => {
+      const group = await Group.findOne(
+        { _id: student.group },
+        { name: 1, _id: 0 }
+      ).exec();
+      return {
+        ...student,
+        group: group ? group?.name : null,
+      };
+    })
+  );
+
   const response = {
-    students,
+    students: updatedStudents,
     totalRecordsCount: totalStudents,
     filteredRecordsCount: filteredStudents,
     totalPages: Math.ceil(totalStudents / recordsPerPageNum),
