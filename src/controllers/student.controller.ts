@@ -34,26 +34,8 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
     .limit(recordsPerPageNum)
     .skip(pageNum * recordsPerPageNum);
 
-  const updatedStudents = students?.map((student, index) => ({
-    id: student._id,
-    firstName: student.firstName,
-    lastName: student.lastName,
-    studentId: student.studentId,
-    phoneNumber: student.phoneNumber,
-    emailAddress: student.emailAddress,
-    address: student.address,
-    gender: student.gender,
-    dateOfBirth: student.dateOfBirth,
-    parentName: student.parentName,
-    emergencyNumber: student.emergencyNumber,
-    numOfWarningLettersIssues: student.numOfWarningLettersIssued,
-    isActive: student.isActive,
-    registrationDate: student.createdAt,
-    group: student.group,
-  }));
-
   const response = {
-    students: updatedStudents,
+    students,
     totalRecordsCount: totalStudents,
     filteredRecordsCount: filteredStudents,
     totalPages: Math.ceil(totalStudents / recordsPerPageNum),
@@ -68,23 +50,7 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
 const getStudentById = asyncHandler(async (req, res, next): Promise<any> => {
   const student = await Student.findById(req.params.id);
   if (student) {
-    const updatedStudent = {
-      id: student?._id,
-      firstName: student?.firstName,
-      lastName: student?.lastName,
-      studentId: student?.studentId,
-      phoneNumber: student?.phoneNumber,
-      emailAddress: student?.emailAddress,
-      address: student?.address,
-      gender: student?.gender,
-      dateOfBirth: student?.dateOfBirth,
-      parentName: student?.parentName,
-      emergencyNumber: student?.emergencyNumber,
-      isActive: student.isActive,
-      registrationDate: student.createdAt,
-      group: student.group,
-    };
-    return res.json(new APIResponse(200, updatedStudent));
+    return res.json(new APIResponse(200, student));
   } else {
     res.status(404);
     throw new Error("Resource not found");
@@ -100,14 +66,12 @@ const registerStudent = asyncHandler(async (req, res, next): Promise<any> => {
     firstName,
     lastName,
     studentId,
-    phoneNumber,
-    emailAddress,
-    address,
-    gender,
-    dateOfBirth,
-    parentName,
-    emergencyNumber,
+    phone,
+    email,
+    DOB,
     group,
+    courseName,
+    year,
   } = req.body;
 
   // Validation for empty fields
@@ -116,14 +80,12 @@ const registerStudent = asyncHandler(async (req, res, next): Promise<any> => {
       firstName,
       lastName,
       studentId,
-      phoneNumber,
-      emailAddress,
-      address,
-      gender,
-      dateOfBirth,
-      parentName,
-      emergencyNumber,
+      phone,
+      email,
+      DOB,
       group,
+      courseName,
+      year,
     ].some((field) => field?.trim() === "")
   ) {
     res.status(400);
@@ -132,7 +94,7 @@ const registerStudent = asyncHandler(async (req, res, next): Promise<any> => {
 
   // Check if the student already exist in DB
   const isStudentRegistered = await Student?.findOne({
-    $or: [{ emailAddress }, { phoneNumber }, { studentId }],
+    $or: [{ email }, { phone }, { studentId }],
   });
 
   if (isStudentRegistered) {
@@ -145,14 +107,12 @@ const registerStudent = asyncHandler(async (req, res, next): Promise<any> => {
     firstName,
     lastName,
     studentId,
-    phoneNumber,
-    emailAddress,
-    address,
-    gender,
-    dateOfBirth,
-    parentName,
-    emergencyNumber,
+    phone,
+    email,
+    DOB,
     group,
+    courseName,
+    year,
   });
 
   return res.json(
@@ -210,10 +170,18 @@ const toggleStudentStatus = asyncHandler(
   }
 );
 
+// @desc Register Bulk Students
+// @route POST /api/v1/students/upload
+// @access Private/Admin
+const registerBulkStudents = asyncHandler(
+  async (req, res, next): Promise<any> => {}
+);
+
 export {
   getStudents,
   getStudentById,
   registerStudent,
   updateStudent,
   toggleStudentStatus,
+  registerBulkStudents,
 };

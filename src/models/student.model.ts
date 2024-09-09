@@ -1,4 +1,5 @@
 import { Schema, model, Types } from "mongoose";
+import { moduleEnum } from "./course.model";
 
 const studentSchema = new Schema(
   {
@@ -25,9 +26,12 @@ const studentSchema = new Schema(
       lowercase: true,
     },
     group: { type: Schema.Types.ObjectId, ref: "Group", required: true },
-    course: { type: Types.ObjectId, ref: "Course", required: true },
-    parentName: { type: String },
-    emergencyNumber: { type: String },
+    courseName: { type: Types.ObjectId, ref: "Course", required: true },
+    year: {
+      type: Number,
+      enum: Object.values(moduleEnum),
+      required: true,
+    },
     numOfWarningLettersIssued: [
       {
         type: Schema.Types.ObjectId,
