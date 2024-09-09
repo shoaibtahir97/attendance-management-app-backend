@@ -107,4 +107,24 @@ const updateCourse = asyncHandler(async (req, res, next): Promise<any> => {
   }
 });
 
-export { createCourse, getCourses, getCourseById, updateCourse };
+// @desc Get all Groups List
+// @route GET /api/v1/groups/list
+// @access Private
+const getCoursesList = asyncHandler(async (req, res, next): Promise<any> => {
+  const courses = await Course.find({}, { name: 1 });
+
+  const response = courses.map((course) => ({
+    value: course?._id,
+    label: course?.name,
+  }));
+
+  res.json(new APIResponse(200, response));
+});
+
+export {
+  createCourse,
+  getCourses,
+  getCourseById,
+  getCoursesList,
+  updateCourse,
+};
