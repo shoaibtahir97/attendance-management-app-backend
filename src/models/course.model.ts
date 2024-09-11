@@ -15,6 +15,7 @@ const moduleSchema = new Schema({
     unique: true,
   },
   cohortStartDate: { type: Date, required: true },
+  cohortEndDate: { type: Date, required: true },
   subjects: [{ type: Schema.Types.ObjectId, ref: "Subject", required: true }],
   moduleLead: { type: Schema.Types.ObjectId, ref: "User", required: true },
   groups: [{ type: Schema.Types.ObjectId, ref: "Group" }],

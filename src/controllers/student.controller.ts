@@ -19,11 +19,7 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
 
   for (const [key, value] of Object.entries(queries)) {
     if (value) {
-      if (key === "group") {
-        queryObj[key] = await Group.findOne({ name: value }, { _id: 1 }).exec();
-      } else {
-        queryObj[key] = value;
-      }
+      queryObj[key] = value;
     }
   }
 

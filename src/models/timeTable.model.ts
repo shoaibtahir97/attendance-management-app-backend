@@ -4,7 +4,7 @@ const timeTableSchema = new Schema(
   {
     ownerType: {
       type: String,
-      enum: ["Group", "Teacher"],
+      enum: ["Group", "User"],
       required: true,
     },
     owner: {
@@ -39,7 +39,7 @@ const timeTableSchema = new Schema(
         },
         teacher: {
           type: Schema.Types.ObjectId,
-          ref: "Teacher",
+          ref: "User",
           required: true,
         },
         startTime: {
@@ -49,10 +49,6 @@ const timeTableSchema = new Schema(
         endTime: {
           type: String,
           required: true,
-        },
-        coverTeacher: {
-          type: Schema.Types.ObjectId,
-          ref: "Teacher",
         },
       },
     ],
