@@ -22,7 +22,7 @@ router
   .post(
     protect,
     admin,
-    upload.fields([{ name: "studentsUpload", maxCount: 1 }]),
+    upload.fields([{ name: "registerBulkStudents", maxCount: 1 }]),
     registerBulkStudents
   );
 

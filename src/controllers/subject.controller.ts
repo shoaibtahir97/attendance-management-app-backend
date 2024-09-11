@@ -15,7 +15,7 @@ const createSubject = asyncHandler(async (req, res, next): Promise<any> => {
     throw new Error("All fields are required");
   }
 
-  const isSubjectExist = await Subject.find({ name, code });
+  const isSubjectExist = await Subject.findOne({ name, code });
 
   if (isSubjectExist) {
     res.status(400);

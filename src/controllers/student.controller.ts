@@ -1,25 +1,29 @@
 import { asyncHandler } from "../utils/asyncHandler";
 import { Student } from "../models/student.model";
-import { errorHandler, notFound } from "../utils/APIError";
 import { APIResponse } from "../utils/APIResponse";
 import { Group } from "../models/group.model";
-import { Document } from "mongoose";
+import xlsx from "xlsx";
 import { Course } from "../models/course.model";
+import fs from "fs";
+import parseExcelDate from "../utils/excelDateFormat";
 
 // @desc   Fetch all student
 // @route  GET /api/v1/students
 // @access Private
 const getStudents = asyncHandler(async (req, res): Promise<any> => {
-  const { page, recordsPerPage, studentId, name, phoneNumber, group } =
-    req.query;
+  const { page, recordsPerPage, studentId, name, group } = req.query;
   const pageNum = Number(page) - 1 || 0;
   const recordsPerPageNum = Number(recordsPerPage) || 10;
-  const queries = { studentId, phoneNumber, group };
+  const queries = { studentId, group };
   const queryObj: any = {};
 
   for (const [key, value] of Object.entries(queries)) {
     if (value) {
-      queryObj[key] = value;
+      if (key === "group") {
+        queryObj[key] = await Group.findOne({ name: value }, { _id: 1 }).exec();
+      } else {
+        queryObj[key] = value;
+      }
     }
   }
 
@@ -197,7 +201,100 @@ const toggleStudentStatus = asyncHandler(
 // @route POST /api/v1/students/upload
 // @access Private/Admin
 const registerBulkStudents = asyncHandler(
-  async (req, res, next): Promise<any> => {}
+  async (req, res, next): Promise<any> => {
+    const files = req.files as { [fieldname: string]: Express.Multer.File[] };
+    const file = files?.registerBulkStudents?.[0]?.path;
+
+    if (!file) {
+      res.status(400);
+      throw new Error("File not found");
+    }
+    // Read the file from the disk using fs
+
+    const workbook = xlsx.readFile(file);
+    const sheetName = workbook?.SheetNames[0];
+    const sheet = workbook.Sheets[sheetName!];
+    const studentData: any = xlsx.utils.sheet_to_json(sheet!);
+
+    for (const student of studentData) {
+      const existingStudent = await Student.findOne({
+        $or: [
+          { studentId: student["Student ID "] },
+          { phone: student["Phone "], email: student["Email "] },
+        ],
+      });
+      // Get Group Id
+      const group = await Group.findOne({ name: student["Group "] }).exec();
+      let groupId = group ? group?._id : null;
+      if (!group) {
+        const newGroup = await Group.create({
+          name: student["Group "],
+        });
+        groupId = newGroup?._id;
+      }
+      //  Get Course Id
+      const course = await Course.findOne({
+        name: student["Course Name "],
+      }).exec();
+      let courseId = course ? course?._id : null;
+      if (!course) {
+        const newCourse = await Course.create({
+          name: student["Course Name "],
+        });
+        courseId = newCourse?._id;
+      }
+
+      let dobDate = parseExcelDate(student["DOB "]);
+
+      if (existingStudent) {
+        // Update the existing student record with the fields from the Excel data
+        (existingStudent.studentId = student["Student ID "]),
+          (existingStudent.firstName = student["First name "]),
+          (existingStudent.lastName = student["Last name "]),
+          (existingStudent.DOB = dobDate ? dobDate : new Date("1970-01-01")),
+          (existingStudent.phone = student["Phone "]),
+          (existingStudent.email = student["Email "]),
+          (existingStudent.group = groupId!),
+          (existingStudent.courseName = courseId!),
+          (existingStudent.year =
+            student["Year "] === "First year "
+              ? 1
+              : student["Year "] === "Second year "
+                ? 2
+                : student["Year "] === "Third year "
+                  ? 3
+                  : 0),
+          // Update other fields as needed
+
+          await existingStudent.save();
+      } else {
+        // student["DOB "]
+        const newStudent = new Student({
+          studentId: student["Student ID "],
+          firstName: student["First name "],
+          lastName: student["Last name "],
+          DOB: dobDate ? dobDate : new Date("1970-01-01"),
+          phone: student["Phone "],
+          email: student["Email "],
+          group: groupId,
+          courseName: courseId,
+          year:
+            student["Year "] === "Foundation year "
+              ? 0
+              : student["Year "] === "First year "
+                ? 1
+                : student["Year "] === "Second year "
+                  ? 2
+                  : student["Year "] === "Third year "
+                    ? 3
+                    : null,
+        });
+        newStudent.save();
+      }
+    }
+    fs.unlinkSync(file);
+    res.json(new APIResponse(201, null, "File uploaded successfully"));
+  }
 );
 
 export {
