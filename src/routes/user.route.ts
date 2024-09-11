@@ -19,8 +19,8 @@ router.post("/auth", authUser);
 
 router
   .route("/")
-  .post(protect, admin, registerUser)
-  .get(protect, admin, getUsers);
+  .get(protect, admin, getUsers)
+  .post(protect, admin, registerUser);
 
 router.post("/logout", protect, logoutUser);
 

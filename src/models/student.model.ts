@@ -1,4 +1,5 @@
-import { Schema, model } from "mongoose";
+import { Schema, model, Types } from "mongoose";
+import { moduleEnum } from "./course.model";
 
 const studentSchema = new Schema(
   {
@@ -16,27 +17,28 @@ const studentSchema = new Schema(
       trim: true,
     },
     studentId: { type: String, unique: true, required: true },
-    isActive: { type: Boolean, default: true },
-    phoneNumber: { type: String, required: true },
-    emailAddress: {
+    DOB: { type: Date, required: true },
+    phone: { type: String, required: true },
+    email: {
       type: String,
       required: true,
       unique: true,
       lowercase: true,
     },
-    address: { type: String, required: true },
-    gender: { type: String, required: true },
-    dateOfBirth: { type: String, required: true },
-    parentName: { type: String, required: true },
-    emergencyNumber: { type: String, required: true },
     group: { type: Schema.Types.ObjectId, ref: "Group", required: true },
+    courseName: { type: Schema.Types.ObjectId, ref: "Course", required: true },
+    year: {
+      type: Number,
+      enum: Object.values(moduleEnum),
+      required: true,
+    },
     numOfWarningLettersIssued: [
       {
         type: Schema.Types.ObjectId,
         ref: "WarningLetter",
-        required: true,
       },
     ],
+    isActive: { type: Boolean, default: true },
   },
   { timestamps: true }
 );

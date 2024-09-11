@@ -22,7 +22,7 @@ const moduleSchema = new Schema({
 
 const courseSchema = new Schema(
   {
-    code: { type: String, required: true },
+    code: { type: String },
     name: { type: String, required: true },
     modules: [moduleSchema],
   },
