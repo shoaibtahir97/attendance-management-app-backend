@@ -13,6 +13,8 @@ export interface IUser extends Document {
   password: string;
   phoneNumber: string;
   role: string;
+  gender: string;
+  userId: string;
   subjects?: string[] | AdminResponse[];
   groups?: string[] | AdminResponse[];
   matchPassword(enteredPassword: string): Promise<boolean>;
@@ -30,7 +32,8 @@ const userSchema = new Schema<IUser>(
     },
     password: { type: String, required: [true, "Password is required"] },
     phoneNumber: { type: String, required: true },
-
+    gender: { type: String, enum: ["male", "female"], required: true },
+    userId: { type: String, required: true },
     role: {
       type: String,
       enum: ["teacher", "admin"],

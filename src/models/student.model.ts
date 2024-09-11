@@ -26,7 +26,7 @@ const studentSchema = new Schema(
       lowercase: true,
     },
     group: { type: Schema.Types.ObjectId, ref: "Group", required: true },
-    courseName: { type: Types.ObjectId, ref: "Course", required: true },
+    courseName: { type: Schema.Types.ObjectId, ref: "Course", required: true },
     year: {
       type: Number,
       enum: Object.values(moduleEnum),
