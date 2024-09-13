@@ -9,14 +9,15 @@ interface AdminResponse {
 export interface IUser extends Document {
   firstName: string;
   lastName: string;
-  emailAddress: string;
+  email: string;
   password: string;
-  phoneNumber: string;
+  phone: string;
   role: string;
   gender: string;
   userId: string;
   subjects?: string[] | AdminResponse[];
-  groups?: string[] | AdminResponse[];
+  isActive: boolean;
+  timeTable?: any;
   matchPassword(enteredPassword: string): Promise<boolean>;
 }
 
@@ -24,23 +25,28 @@ const userSchema = new Schema<IUser>(
   {
     firstName: { type: String, required: true },
     lastName: { type: String, required: true },
-    emailAddress: {
+    email: {
       type: String,
       required: true,
       unique: true,
       lowercase: true,
     },
     password: { type: String, required: [true, "Password is required"] },
-    phoneNumber: { type: String, required: true },
-    gender: { type: String, enum: ["male", "female"], required: true },
-    userId: { type: String, required: true },
+    phone: { type: String, required: true },
+    gender: {
+      type: String,
+      enum: ["male", "female", "others"],
+      required: true,
+    },
     role: {
       type: String,
       enum: ["teacher", "admin"],
       required: true,
     },
     subjects: [{ type: Schema.Types.ObjectId, ref: "Subject" }],
-    groups: [{ type: Schema.Types.ObjectId, ref: "Group" }],
+    timeTable: { type: Schema.Types.ObjectId, ref: "TimeTable" },
+    isActive: { type: Boolean, default: false },
+    // groups: [{ type: Schema.Types.ObjectId, ref: "Group" }],
   },
   { timestamps: true }
 );
@@ -63,18 +69,14 @@ userSchema.methods.matchPassword = async function (
 userSchema.methods.toJSON = function () {
   const user = this;
   const userObject = user.toObject();
-
   delete userObject.password;
-
   return userObject;
 };
 
 userSchema.pre<IUser>("save", async function (next) {
   if (!this.isModified("password")) return next();
-
   const salt = await bcrypt.genSalt(10);
   this.password = await bcrypt.hash(this.password, salt);
-
   next();
 });
 
