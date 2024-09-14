@@ -7,7 +7,7 @@ import { Group } from "../models/group.model";
 import { User } from "../models/user.model";
 import { APIResponse } from "../utils/APIResponse";
 // import csv from "csv-parser";
-import csv from "fast-csv";
+import * as csv from "fast-csv";
 
 const uploadTimeTable = asyncHandler(async (req, res, next) => {
   const files = req.files as { [fieldname: string]: Express.Multer.File[] };
@@ -21,7 +21,9 @@ const uploadTimeTable = asyncHandler(async (req, res, next) => {
 
   fs.createReadStream(file)
     .pipe(csv.parse({ headers: true }))
+    .on("end", async () => {})
     .on("data", async (row) => {
+      // abc
       console.log("row", row);
       const {
         ownerType,
@@ -38,8 +40,8 @@ const uploadTimeTable = asyncHandler(async (req, res, next) => {
 
       const ownerResult: any =
         ownerType == "Group"
-          ? await Group.find({ name: owner }, { _id: 1 }).exec()
-          : await User.find(
+          ? await Group.findOne({ name: owner }, { _id: 1 }).exec()
+          : await User.findOne(
               { $or: [{ firstName: owner, lastName: owner }] },
               { _id: 1 }
             ).exec();
@@ -47,7 +49,7 @@ const uploadTimeTable = asyncHandler(async (req, res, next) => {
       const ownerId = ownerResult ? ownerResult?._id : null;
 
       // Ensure that the subject is correctly fetched and extract its _id
-      const subjectResult: any = await Subject.find(
+      const subjectResult: any = await Subject.findOne(
         { name: subject },
         { _id: 1 }
       ).exec();
@@ -70,26 +72,46 @@ const uploadTimeTable = asyncHandler(async (req, res, next) => {
       const newEntry = {
         dayOfWeek,
         subject: subjectId,
-        group: ownerType == "Group" ? groupId : undefined,
-        teacher: ownerType === "Teacher" ? teacherId : undefined,
+        group: ownerType == "Teacher" ? groupId : undefined,
+        teacher: ownerType === "Group" ? teacherId : undefined,
         startTime,
         endTime,
       };
 
-      const timeTable = await TimeTable.findOneAndUpdate(
-        {
-          ownerType,
-          owner: ownerId,
-        },
-        { $push: { entries: newEntry } },
-        { upsert: true, new: true }
+      const timeTable = await TimeTable.findOne({
+        ownerType,
+        owner: ownerId,
+      });
+
+      const entriesArray = timeTable?.entries ?? [];
+
+      const entryExists = entriesArray.some((entry) =>
+        isSameEntry(newEntry, entry)
       );
 
-      fs.unlinkSync(file);
+      let updatedTimeTable: any = {};
+      if (entryExists) {
+        // no-op
+      } else {
+        updatedTimeTable = await TimeTable.findOneAndUpdate(
+          {
+            ownerType,
+            owner: ownerId,
+          },
+          { $push: { entries: newEntry } },
+          { upsert: true, new: true }
+        );
+      }
 
-      if (timeTable) {
+      //  fs.unlinkSync(file);
+
+      if (updatedTimeTable) {
         res.json(
-          new APIResponse(200, timeTable, "TimeTable uploaded successfully")
+          new APIResponse(
+            200,
+            updatedTimeTable,
+            "TimeTable uploaded successfully"
+          )
         );
       } else {
         res.status(400);
@@ -98,4 +120,43 @@ const uploadTimeTable = asyncHandler(async (req, res, next) => {
     });
 });
 
+function isSameEntry(entry1: any, entry2: any) {
+  let isGroup = false;
+  let isTeacher = false;
+
+  console.log("entry1", { entry1 }, "entry2", { entry2 });
+  if (entry1.group) {
+    isGroup = entry1.group?.toString() == entry2.group?.toString(); // Compare groups
+  } else if (entry1.teacher) {
+    isTeacher = entry1.teacher?.toString() == entry2.teacher?.toString(); // Compare teachers
+  }
+
+  let isSameDay = entry1.dayOfWeek === entry2.dayOfWeek;
+  let isSubject = entry1.subject?.toString() == entry2.subject?.toString();
+  let isStartTime = entry1.startTime === entry2.startTime;
+  let isEndTime = entry1.endTime === entry2.endTime;
+
+  console.log(
+    "isSameDay",
+    isSameDay,
+    "isSubject",
+    isSubject,
+    "isStartTime",
+    isStartTime,
+    "isEndTime",
+    isEndTime,
+    "isGroup",
+    isGroup,
+    "isTeacher",
+    isTeacher
+  );
+  let isSame =
+    isSameDay &&
+    isSubject &&
+    isStartTime &&
+    isEndTime &&
+    (isGroup || isTeacher);
+
+  return isSame;
+}
 export { uploadTimeTable };
