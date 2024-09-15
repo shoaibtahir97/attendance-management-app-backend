@@ -34,7 +34,6 @@ const sendMail = asyncHandler(async (req, res, next) => {
       rejectUnauthorized: false,
     },
   };
-  console.log("mailOptions", mailOptions);
 
   transporter.sendMail(mailOptions, async (error, info) => {
     if (error) {
