@@ -3,9 +3,8 @@ import { Schema, model } from "mongoose";
 const groupSchema = new Schema(
   {
     name: { type: String, trim: true, unique: true, required: true },
-    academicYear: { type: String, trim: true },
     isActive: { type: Boolean, default: true },
-    // course: { type: Schema.Types.ObjectId, ref: "Course", required: true },
+    course: { type: Schema.Types.ObjectId, ref: "Course" },
     timeTable: {
       type: Schema.Types.ObjectId,
       ref: "TimeTable",
