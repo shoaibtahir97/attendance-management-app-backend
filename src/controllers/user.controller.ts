@@ -245,15 +245,24 @@ const deleteUser = asyncHandler(async (req, res, next): Promise<any> => {
 // @route GET api/v1/users/list
 // @access Private
 const getUsersList = asyncHandler(async (req, res, next) => {
-  const { role } = req.query;
+  const { role, filter } = req.query;
 
-  const users = await User.find({ role }, { firstName: 1, lastName: 1 });
+  if (filter === "email") {
+    const users = await User.find({ role }, { email: 1 });
+    const response = users.map((user) => ({
+      value: user.email,
+      label: user.email,
+    }));
+    res.json(new APIResponse(200, response));
+  } else {
+    const users = await User.find({ role }, { firstName: 1, lastName: 1 });
 
-  const response = users.map((user) => ({
-    value: user._id,
-    label: `${user.firstName} ${user.lastName}`,
-  }));
-  res.json(new APIResponse(200, response));
+    const response = users.map((user) => ({
+      value: user._id,
+      label: `${user.firstName} ${user.lastName}`,
+    }));
+    res.json(new APIResponse(200, response));
+  }
 });
 
 // const sendInviteLink = asyncHandler(async (req, res, next) => {
