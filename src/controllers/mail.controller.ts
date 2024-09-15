@@ -5,6 +5,7 @@ import { asyncHandler } from "../utils/asyncHandler";
 import nodemailer from "nodemailer";
 import { APIResponse } from "../utils/APIResponse";
 import fs from "fs";
+import { Mail } from "../models/mail.model";
 
 const sendMail = asyncHandler(async (req, res, next) => {
   const user = await User.findById(req.user._id, { email: 1 });
@@ -35,16 +36,29 @@ const sendMail = asyncHandler(async (req, res, next) => {
   };
   console.log("mailOptions", mailOptions);
 
-  transporter.sendMail(mailOptions, (error, info) => {
+  transporter.sendMail(mailOptions, async (error, info) => {
     if (error) {
       if (file) fs.unlinkSync(file);
       console.log("error", error);
-      res.status(400);
-      throw new Error("Email could not be sent");
+      res.status(500);
+      throw new Error("Mail could not be sent");
     }
-
-    res.json(new APIResponse(200, null, "Email sent successfully"));
+    res.json(new APIResponse(200, null, "Mail sent successfully"));
     if (file) fs.unlinkSync(file);
+    // const mail = await Mail.create({
+    //   from: user?.email,
+    //   recipients: recipients,
+    //   subject: subject,
+    //   body: body,
+    // });
+
+    // if (mail) {
+    //   res.json(new APIResponse(200, null, "Mail sent successfully"));
+    //   if (file) fs.unlinkSync(file);
+    // } else {
+    //   res.status(500);
+    //   throw new Error("Mail could not be sent");
+    // }
   });
 });
 
