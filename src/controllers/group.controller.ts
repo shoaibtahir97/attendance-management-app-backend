@@ -1,3 +1,4 @@
+import { Course } from "../models/course.model";
 import { Group } from "../models/group.model";
 import { APIResponse } from "../utils/APIResponse";
 import { asyncHandler } from "../utils/asyncHandler";
@@ -6,35 +7,21 @@ import { asyncHandler } from "../utils/asyncHandler";
 // @route POST /api/v1/groups
 // @access Private/Admin
 const createGroup = asyncHandler(async (req, res): Promise<any> => {
-  const { name, academicYear, subjects } = req.body;
+  const { name, course } = req.body;
+
+  if (name === "") {
+    res.status(400);
+    throw new Error("Group name is required");
+  }
 
   const reqBody = {
     name: name.toString().toUpperCase(),
-    academicYear,
-    subjects,
+    course,
   };
 
-  let isEmptyFieldFound = false;
-
-  for (const [key, value] of Object.entries(reqBody)) {
-    if (key !== "subjects") {
-      if (value === undefined) {
-        isEmptyFieldFound = true;
-        break;
-      }
-    } else {
-      if (value === undefined || value.length === 0) {
-        isEmptyFieldFound = true;
-      }
-    }
-  }
-
-  if (isEmptyFieldFound) {
-    res.status(400);
-    throw new Error("All fields are required");
-  }
-
-  const isGroupExist = await Group.findOne({ name: reqBody.name });
+  const isGroupExist = await Group.findOne({
+    name: reqBody.name,
+  });
 
   if (isGroupExist) {
     res.status(400);
@@ -55,11 +42,11 @@ const createGroup = asyncHandler(async (req, res): Promise<any> => {
 // @route GET /api/v1/groups
 // @access Private/Admin
 const getGroups = asyncHandler(async (req, res, next): Promise<any> => {
-  const { page, recordsPerPage, name, academicYear, isActive } = req.query;
+  const { page, recordsPerPage, name, id, course } = req.query;
   const pageNum = Number(page) - 1 || 0;
   const recordsPerPageNum = Number(recordsPerPage) || 10;
   const queryObj: any = {};
-  const queries = { name, academicYear, isActive };
+  const queries = { name, _id: id, course };
 
   for (const [key, value] of Object.entries(queries)) {
     if (value) {
@@ -77,10 +64,20 @@ const getGroups = asyncHandler(async (req, res, next): Promise<any> => {
     .limit(recordsPerPageNum)
     .skip(pageNum * recordsPerPageNum);
 
+  const groupsWithCourse = await Promise.all(
+    groups.map(async (group) => {
+      const course = await Course.findById(group?.course, {
+        name: 1,
+      }).exec();
+      console.log("course", course);
+      return { ...group.toObject(), course: course?.name };
+    })
+  );
+
   const response = {
     totalGroups,
     filteredGroups,
-    groups,
+    groups: groupsWithCourse,
   };
 
   return res.json(new APIResponse(200, response));
@@ -103,21 +100,19 @@ const getGroupById = asyncHandler(async (req, res, next): Promise<any> => {
 // @route PUT /api/v1/groups/:id
 // @access Private/Admin
 const updateGroup = asyncHandler(async (req, res, next): Promise<any> => {
-  const { name, academicYear, subjects, isActive } = req.body;
+  const { name, course } = req.body;
 
   const reqBody = {
     name: name.toString().toUpperCase(),
-    academicYear,
-    subjects,
-    isActive,
+    course,
   };
 
-  const isGroupExist = await Group.findOne({ name: reqBody.name });
+  // const isGroupExist = await Group.findOne({ name: reqBody.name });
 
-  if (isGroupExist) {
-    res.status(400);
-    throw new Error("Group with similar name already exists");
-  }
+  // if (isGroupExist) {
+  //   res.status(400);
+  //   throw new Error("Group with similar name already exists");
+  // }
 
   const updatedGroup = await Group.findByIdAndUpdate(req.params.id, reqBody, {
     new: true,
