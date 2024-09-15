@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
   getStudentById,
   getStudents,
+  getStudentsList,
   registerBulkStudents,
   registerStudent,
   // toggleStudentStatus,
@@ -16,6 +17,8 @@ router
   .route("/")
   .get(protect, getStudents)
   .post(protect, admin, registerStudent);
+
+router.route("/list").get(protect, admin, getStudentsList);
 
 router
   .route("/upload")

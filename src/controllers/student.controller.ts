@@ -293,6 +293,31 @@ const registerBulkStudents = asyncHandler(
   }
 );
 
+// @desc Get Student List
+// @route GET api/v1/student/list
+// @access Private/Admin
+const getStudentsList = asyncHandler(async (req, res, next) => {
+  const { filter } = req.query;
+
+  if (filter === "email") {
+    const students = await Student.find({}, { email: 1 });
+    const response = students.map((student) => ({
+      value: student.email,
+      label: student.email,
+    }));
+
+    res.json(new APIResponse(200, response));
+  } else {
+    const students = await Student.find({}, { firstName: 1, lastName: 1 });
+
+    const response = students.map((student) => ({
+      value: student._id,
+      label: `${student.firstName} ${student.lastName}`,
+    }));
+    res.json(new APIResponse(200, response));
+  }
+});
+
 export {
   getStudents,
   getStudentById,
@@ -300,4 +325,5 @@ export {
   updateStudent,
   toggleStudentStatus,
   registerBulkStudents,
+  getStudentsList,
 };

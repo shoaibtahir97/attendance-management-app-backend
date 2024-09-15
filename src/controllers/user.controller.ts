@@ -4,45 +4,38 @@ import { User } from "../models/user.model";
 import generateToken from "../utils/generateToken";
 import { Group } from "../models/group.model";
 import { Subject } from "../models/subject.model";
+import xlsx from "xlsx";
 
 // @desc   Auth User and get token
 // @route  POST api/v1/users/login
 // @access Public
 const authUser = asyncHandler(async (req, res, next): Promise<any> => {
-  const { emailAddress, password } = req.body;
+  const { email, password } = req.body;
 
-  if (
-    [emailAddress, password].some(
-      (field: string) => field?.trim() === undefined
-    )
-  ) {
+  if ([email, password].some((field: string) => field?.trim() === undefined)) {
     res.status(400);
     throw new Error("All fields are required");
   }
 
-  const user = await User.findOne({ emailAddress });
+  const user = await User.findOne({ email });
 
   if (user && (await user.matchPassword(password))) {
     const userJSON = user.toJSON();
-    let groups = await Group.find({}, { _id: 1, name: 1 }).lean();
+
     let subjects = await Subject.find({}, { _id: 1, name: 1 });
 
-    const groupIds = userJSON.groups?.map((groupId) => groupId.toString());
     const subjectIds = userJSON.subjects?.map((subjectId) =>
       subjectId.toString()
     );
 
     if (userJSON.role === "teacher") {
-      groups = groups.filter((group) =>
-        groupIds?.includes(group._id.toString())
-      );
       subjects = subjects.filter((subject) =>
         subjectIds?.includes(subject._id.toString())
       );
     }
     generateToken(res, userJSON._id as string);
 
-    return res.json(new APIResponse(200, { ...userJSON, groups, subjects }));
+    return res.json(new APIResponse(200, { ...userJSON, subjects }));
   } else {
     res.status(401);
     throw new Error("Invalid email or password");
@@ -56,16 +49,16 @@ const registerUser = asyncHandler(async (req, res, next): Promise<any> => {
   const {
     firstName,
     lastName,
-    emailAddress,
+    email,
     password,
-    phoneNumber,
+    phone,
     role,
     subjects,
-    groups,
+    gender,
   } = req.body;
 
   if (
-    [firstName, lastName, emailAddress, password, phoneNumber, role].some(
+    [firstName, lastName, email, password, phone, role, gender].some(
       (item) => item?.trim() === undefined
     )
   ) {
@@ -73,12 +66,12 @@ const registerUser = asyncHandler(async (req, res, next): Promise<any> => {
     throw new Error("All fields are required");
   }
 
-  if (role === "teacher" && (subjects.length === 0 || groups.length === 0)) {
+  if (role === "teacher" && subjects.length === 0) {
     res.status(400);
     throw new Error("Teacher's group and subject are required");
   }
 
-  const isUserExist = await User.findOne({ emailAddress });
+  const isUserExist = await User.findOne({ email });
 
   if (isUserExist) {
     res.status(400);
@@ -88,17 +81,19 @@ const registerUser = asyncHandler(async (req, res, next): Promise<any> => {
   const user = await User.create({
     firstName,
     lastName,
-    emailAddress,
+    email,
     password,
-    phoneNumber,
+    phone,
     role,
-    ...(role === "teacher" ? { subjects, groups } : undefined),
+    gender,
+    ...(role === "teacher" ? { subjects } : undefined),
   });
 
   if (user) {
     return res.json(
       new APIResponse(
         201,
+        null,
         `${role === "admin" ? "Admin" : "Teacher"} created successfully`
       )
     );
@@ -144,11 +139,10 @@ const updateUserProfile = asyncHandler(async (req, res, next): Promise<any> => {
   if (user) {
     user.firstName = req.body.firstName || user.firstName;
     user.lastName = req.body.lastName || user.lastName;
-    user.emailAddress = req.body.emailAddress || user.emailAddress;
-    user.phoneNumber = req.body.phoneNumber || user.phoneNumber;
+    user.email = req.body.email || user.email;
+    user.phone = req.body.phone || user.phone;
     user.role = req.body.role || user.role;
     user.subjects = req.body.subjects || user.subjects;
-    user.groups = req.body.groups || user.groups;
 
     if (req.body.password) {
       user.password = req.body.password;
@@ -167,15 +161,17 @@ const updateUserProfile = asyncHandler(async (req, res, next): Promise<any> => {
 // @route  GET api/v1/users
 // @access Private/Admin
 const getUsers = asyncHandler(async (req, res, next): Promise<any> => {
-  const { page, recordsPerPage, name, phoneNumber, role, groups, subjects } =
-    req.query;
+  const { page, recordsPerPage, name, gender, email, id, role } = req.query;
   const pageNum = Number(page) - 1 || 0;
   const recordsPerPageNum = Number(recordsPerPage) || 10;
   const queryObj: any = {};
-  const queries = { phoneNumber, role, groups, subjects };
+  const queries = { id, gender, email, name, role };
 
   for (const [key, value] of Object.entries(queries)) {
     if (value) {
+      if (key === "id") {
+        queryObj._id = value;
+      }
       queryObj[key] = value;
     }
   }
@@ -189,6 +185,7 @@ const getUsers = asyncHandler(async (req, res, next): Promise<any> => {
 
   const totalUsers = await User.countDocuments();
   const filteredUsers = await User.countDocuments(queryObj);
+  console.log("queryObj", queryObj);
   const users = await User.find(queryObj)
     .limit(recordsPerPageNum)
     .skip(pageNum * recordsPerPageNum);
@@ -206,14 +203,35 @@ const getUsers = asyncHandler(async (req, res, next): Promise<any> => {
 // @route  GET api/v1/users/:id
 // @access Private/Admin
 const getUserById = asyncHandler(async (req, res, next): Promise<any> => {
-  res.send("Get User by ID");
+  const user = await User.findById(req.params.id);
+  if (user) {
+    return res.json(new APIResponse(200, user));
+  } else {
+    res.status(404);
+    throw new Error("Resource not found");
+  }
 });
 
 // @desc   Update User
 // @route  PUT api/v1/users/:id
 // @access Private/Admin
 const updateUserById = asyncHandler(async (req, res, next): Promise<any> => {
-  res.send("Update User");
+  const updatedUser = await User.findByIdAndUpdate(req.params.id, req.body, {
+    new: true,
+  });
+
+  if (updatedUser) {
+    return res.json(
+      new APIResponse(
+        200,
+        null,
+        `${updatedUser.role === "teacher" ? "Teacher" : "Admin"} updated successfully`
+      )
+    );
+  } else {
+    res.status(404);
+    throw new Error("Resource not found");
+  }
 });
 
 // @desc   Delete User
@@ -227,16 +245,155 @@ const deleteUser = asyncHandler(async (req, res, next): Promise<any> => {
 // @route GET api/v1/users/list
 // @access Private
 const getUsersList = asyncHandler(async (req, res, next) => {
-  const { role } = req.query;
+  const { role, filter } = req.query;
 
-  const users = await User.find({ role }, { firstName: 1, lastName: 1 });
+  if (filter === "email") {
+    const users = await User.find({ role }, { email: 1 });
+    const response = users.map((user) => ({
+      value: user.email,
+      label: user.email,
+    }));
+    res.json(new APIResponse(200, response));
+  } else {
+    const users = await User.find({ role }, { firstName: 1, lastName: 1 });
 
-  const response = users.map((user) => ({
-    value: user._id,
-    label: `${user.firstName} ${user.lastName}`,
-  }));
-  res.json(new APIResponse(200, response));
+    const response = users.map((user) => ({
+      value: user._id,
+      label: `${user.firstName} ${user.lastName}`,
+    }));
+    res.json(new APIResponse(200, response));
+  }
 });
+
+// const sendInviteLink = asyncHandler(async (req, res, next) => {
+//   const { email, teacherId, firstName, lastName, role, subjects, phone } =
+//     req.body;
+
+//   if (
+//     [firstName, lastName, phone, email, role, subjects].some(
+//       (field) => field?.trim() === ""
+//     )
+//   ) {
+//     res.status(400);
+//     throw new Error("All fields must be filled");
+//   }
+
+//   const isTeacherRegistered = await User.findOne({
+//     $or: [{ email }, { phone }],
+//   });
+
+//   if (isTeacherRegistered) {
+//     res.status(409);
+//     throw new Error("Teacher already registered");
+//   }
+
+//   const teacher = await User.create({
+//     firstName,
+//     lastName,
+//     email,
+//     phone,
+//     role,
+//     subjects,
+//   });
+//   return res.json(new APIResponse(200, null, "Email sent  successfully"));
+// });
+
+// const registerBulkStudents = asyncHandler(
+//   async (req, res, next): Promise<any> => {
+//     const files = req.files as { [fieldname: string]: Express.Multer.File[] };
+//     const file = files?.registerBulkUsers?.[0]?.path;
+
+//     if (!file) {
+//       res.status(400);
+//       throw new Error("File not found");
+//     }
+//     // Read the file from the disk using fs
+
+//     const workbook = xlsx.readFile(file);
+//     const sheetName = workbook?.SheetNames[0];
+//     const sheet = workbook.Sheets[sheetName!];
+//     const userData: any = xlsx.utils.sheet_to_json(sheet!);
+
+//     for (const user of userData) {
+//       const existingUser = await User.findOne({
+//         $or: [
+//           { studentId: student["Student ID "] },
+//           { phone: student["Phone "], email: student["Email "] },
+//         ],
+//       });
+//       // Get Group Id
+//       const group = await Group.findOne({ name: student["Group "] }).exec();
+//       let groupId = group ? group?._id : null;
+//       if (!group) {
+//         const newGroup = await Group.create({
+//           name: student["Group "],
+//         });
+//         groupId = newGroup?._id;
+//       }
+//       //  Get Course Id
+//       const course = await Course.findOne({
+//         name: student["Course Name "],
+//       }).exec();
+//       let courseId = course ? course?._id : null;
+//       if (!course) {
+//         const newCourse = await Course.create({
+//           name: student["Course Name "],
+//         });
+//         courseId = newCourse?._id;
+//       }
+
+//       let dobDate = parseExcelDate(student["DOB "]);
+
+//       if (existingStudent) {
+//         // Update the existing student record with the fields from the Excel data
+//         (existingStudent.studentId = student["Student ID "]),
+//           (existingStudent.firstName = student["First name "]),
+//           (existingStudent.lastName = student["Last name "]),
+//           (existingStudent.DOB = dobDate ? dobDate : new Date("1970-01-01")),
+//           (existingStudent.phone = student["Phone "]),
+//           (existingStudent.email = student["Email "]),
+//           (existingStudent.group = groupId!),
+//           (existingStudent.courseName = courseId!),
+//           (existingStudent.year =
+//             student["Year "] === "First year "
+//               ? 1
+//               : student["Year "] === "Second year "
+//                 ? 2
+//                 : student["Year "] === "Third year "
+//                   ? 3
+//                   : 0),
+//           // Update other fields as needed
+
+//           await existingStudent.save();
+//       } else {
+//         // student["DOB "]
+//         const newStudent = new Student({
+//           studentId: student["Student ID "],
+//           firstName: student["First name "],
+//           lastName: student["Last name "],
+//           DOB: dobDate ? dobDate : new Date("1970-01-01"),
+//           phone: student["Phone "],
+//           email: student["Email "],
+//           group: groupId,
+//           courseName: courseId,
+//           year:
+//             student["Year "] === "Foundation year "
+//               ? 0
+//               : student["Year "] === "First year "
+//                 ? 1
+//                 : student["Year "] === "Second year "
+//                   ? 2
+//                   : student["Year "] === "Third year "
+//                     ? 3
+//                     : null,
+//         });
+//         newStudent.save();
+//       }
+//     }
+//     fs.unlinkSync(file);
+//     res.json(new APIResponse(201, null, "File uploaded successfully"));
+//   }
+// );
 
 export {
   authUser,
@@ -249,4 +406,5 @@ export {
   updateUserById,
   deleteUser,
   getUsersList,
+  // sendInviteLink,
 };
