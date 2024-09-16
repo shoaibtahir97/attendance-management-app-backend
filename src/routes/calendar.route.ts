@@ -10,7 +10,7 @@ router
   .post(
     protect,
     admin,
-    upload.fields([{ name: "timetable", maxCount: 1 }]),
+    upload.fields([{ name: "timetableFile", maxCount: 1 }]),
     uploadTimeTable
   );
 
