@@ -250,6 +250,7 @@ const registerBulkStudents = asyncHandler(
           (existingStudent.DOB = dobDate ? dobDate : new Date("1970-01-01")),
           (existingStudent.phone = student["Phone "]),
           (existingStudent.email = student["Email "]),
+          (existingStudent.nationality = student["Nationality "]),
           (existingStudent.group = groupId!),
           (existingStudent.courseName = courseId!),
           (existingStudent.year =
@@ -272,6 +273,7 @@ const registerBulkStudents = asyncHandler(
           DOB: dobDate ? dobDate : new Date("1970-01-01"),
           phone: student["Phone "],
           email: student["Email "],
+          nationality: student["Nationality "],
           group: groupId,
           courseName: courseId,
           year:
