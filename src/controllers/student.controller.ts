@@ -95,6 +95,7 @@ const registerStudent = asyncHandler(async (req, res, next): Promise<any> => {
     group,
     courseName,
     year,
+    nationality,
   } = req.body;
 
   // Validation for empty fields
@@ -109,6 +110,7 @@ const registerStudent = asyncHandler(async (req, res, next): Promise<any> => {
       group,
       courseName,
       year,
+      nationality,
     ].some((field) => field?.trim() === "")
   ) {
     res.status(400);
@@ -136,6 +138,7 @@ const registerStudent = asyncHandler(async (req, res, next): Promise<any> => {
     group,
     courseName,
     year,
+    nationality,
   });
 
   return res.json(
@@ -250,6 +253,7 @@ const registerBulkStudents = asyncHandler(
           (existingStudent.DOB = dobDate ? dobDate : new Date("1970-01-01")),
           (existingStudent.phone = student["Phone "]),
           (existingStudent.email = student["Email "]),
+          (existingStudent.nationality = student["Nationality "]),
           (existingStudent.group = groupId!),
           (existingStudent.courseName = courseId!),
           (existingStudent.year =
@@ -272,6 +276,7 @@ const registerBulkStudents = asyncHandler(
           DOB: dobDate ? dobDate : new Date("1970-01-01"),
           phone: student["Phone "],
           email: student["Email "],
+          nationality: student["Nationality "],
           group: groupId,
           courseName: courseId,
           year:

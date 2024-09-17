@@ -32,6 +32,10 @@ const studentSchema = new Schema(
       enum: Object.values(moduleEnum),
       required: true,
     },
+    nationality: {
+      type: String,
+      required: true,
+    },
     numOfWarningLettersIssued: [
       {
         type: Schema.Types.ObjectId,
