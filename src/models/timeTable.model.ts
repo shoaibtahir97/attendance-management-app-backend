@@ -1,6 +1,28 @@
-import { Schema, model } from "mongoose";
+import { Document, Schema, model, Types } from "mongoose";
 
-const timeTableSchema = new Schema(
+export interface TimeTableDocument extends Document {
+  ownerType: "Group" | "User";
+  owner: Types.ObjectId;
+  entries: TimeTableEntries[];
+}
+
+export interface TimeTableEntries {
+  dayOfWeek:
+    | "Monday"
+    | "Tuesday"
+    | "Wednesday"
+    | "Thursday"
+    | "Friday"
+    | "Saturday"
+    | "Sunday";
+  subject: Types.ObjectId;
+  group?: Types.ObjectId;
+  teacher?: Types.ObjectId;
+  startTime: string;
+  endTime: string;
+}
+
+const timeTableSchema = new Schema<TimeTableDocument>(
   {
     ownerType: {
       type: String,
@@ -35,12 +57,16 @@ const timeTableSchema = new Schema(
         group: {
           type: Schema.Types.ObjectId,
           ref: "Group",
-          required: true,
+          required: function () {
+            return this.ownerType === "Group";
+          },
         },
         teacher: {
           type: Schema.Types.ObjectId,
           ref: "User",
-          required: true,
+          required: function () {
+            return this.ownerType === "User";
+          },
         },
         startTime: {
           type: String,
