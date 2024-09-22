@@ -5,7 +5,7 @@ import { Group } from "../models/group.model";
 import xlsx from "xlsx";
 import { Course } from "../models/course.model";
 import fs from "fs";
-import parseExcelDate from "../utils/excelDateFormat";
+import { parseExcelDate } from "../utils/formatDateTime";
 
 // @desc   Fetch all student
 // @route  GET /api/v1/students

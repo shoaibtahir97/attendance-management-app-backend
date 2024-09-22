@@ -5,33 +5,34 @@ import { APIResponse } from "../utils/APIResponse";
 import { asyncHandler } from "../utils/asyncHandler";
 import { Request, Response, NextFunction } from "express";
 
+// @desc   Fetch marked attendance
+// @route  GET /api/v1/attendance
+// @access Private
 const getAttendance = asyncHandler(async (req, res): Promise<any> => {
-  const { date, subject, group } = req.body;
+  const { date, subject, group } = req.query;
 
-  const isAttendanceMarked = await Attendance.findOne({ group, subject, date });
-  console.log("isAttendanceMarked", isAttendanceMarked);
-  if (isAttendanceMarked) {
-    const response = {
-      attendanceStatus: "Marked",
-    };
-    return res.json(new APIResponse(200, response));
+  const attendance = await Attendance.findOne({
+    group,
+    subject,
+    date,
+  });
+  // .populate({
+  //   path: "records.student",
+  //   select: "firstName lastName",
+  //   model: "Student",
+  // });
+
+  if (attendance) {
+    return res.json(new APIResponse(200, attendance));
+  } else {
+    res.status(400);
+    throw new Error("Attendance not found");
   }
-
-  const students = await Student.find({ group });
-  const updatedStudents = students.map((student) => ({
-    id: student._id,
-    studentName: `${student.firstName} ${student.lastName}`,
-    studentId: student.studentId,
-    group: student.group,
-  }));
-
-  console.log(updatedStudents);
-  const response = {
-    students: updatedStudents,
-    attendanceStatus: "Pending",
-  };
 });
 
+// @desc   Mark attendance
+// @route  POST /api/v1/attendance
+// @access Private
 const markAttendance = asyncHandler(
   async (req: Request, res: Response): Promise<any> => {
     console.log("RequestId", req.user);
