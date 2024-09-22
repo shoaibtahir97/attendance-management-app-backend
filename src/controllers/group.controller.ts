@@ -69,7 +69,6 @@ const getGroups = asyncHandler(async (req, res, next): Promise<any> => {
       const course = await Course.findById(group?.course, {
         name: 1,
       }).exec();
-      console.log("course", course);
       return { ...group.toObject(), course: course?.name };
     })
   );

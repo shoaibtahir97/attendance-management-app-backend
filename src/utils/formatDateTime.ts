@@ -15,4 +15,11 @@ const parseExcelDate = (value: any): Date | null => {
   }
 };
 
-export default parseExcelDate;
+const convertExcelTime = (excelTime: number): string => {
+  const totalSeconds = Math.floor(excelTime * 24 * 60 * 60); // Convert Excel time to total seconds
+  const hours = Math.floor(totalSeconds / 3600); // Get hours
+  const minutes = Math.floor((totalSeconds % 3600) / 60); // Get minutes
+  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`; // Format to HH:mm
+};
+
+export { parseExcelDate, convertExcelTime };

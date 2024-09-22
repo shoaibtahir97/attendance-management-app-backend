@@ -1,101 +1,184 @@
 import { asyncHandler } from "../utils/asyncHandler";
 import fs from "fs";
-
 import { TimeTable } from "../models/timeTable.model";
 import { Subject } from "../models/subject.model";
 import { Group } from "../models/group.model";
 import { User } from "../models/user.model";
 import { APIResponse } from "../utils/APIResponse";
-// import csv from "csv-parser";
-import csv from "fast-csv";
+import xlsx from "xlsx";
+import { convertExcelTime } from "../utils/formatDateTime";
+import mongoose, { Types } from "mongoose";
 
-const uploadTimeTable = asyncHandler(async (req, res, next) => {
+// @desc Upload Timetable
+// @route POST /api/v1/calendar/upload
+// @access Private/Admin
+const uploadTimeTable = asyncHandler(async (req, res, next): Promise<any> => {
   const files = req.files as { [fieldname: string]: Express.Multer.File[] };
+  const file: string = files?.timetable?.[0]?.path!;
+  const workbook = xlsx.readFile(file);
+  const sheetName = workbook?.SheetNames[0];
+  const sheet = workbook.Sheets[sheetName!];
+  const worksheet: any = xlsx.utils.sheet_to_json(sheet!);
 
-  const file = files?.timetable?.[0]?.path;
+  const bulkOperations: any[] = [];
+  for (const row of worksheet) {
+    const { group, dayOfWeek, subject, teacher, startTime, endTime } = row;
+    console.log({ startTime, endTime });
+    try {
+      const [subjectResult, groupResult, teacherResult] = await Promise.all([
+        await Subject.findOne({ name: subject }, { _id: 1 }).exec(),
+        await Group.findOne({ name: group }, { _id: 1 }).exec(),
+        await User.findOne(
+          {
+            $or: [
+              {
+                firstName: teacher.split(" ")[0],
+                lastName: teacher.split(" ")[1],
+              },
+            ],
+          },
+          { _id: 1 }
+        ).exec(),
+      ]);
 
-  if (!file) {
-    res.status(400);
-    throw new Error("File not found");
-  }
-
-  fs.createReadStream(file)
-    .pipe(csv.parse({ headers: true }))
-    .on("data", async (row) => {
-      console.log("row", row);
-      const {
-        ownerType,
-        owner,
-        dayOfWeek,
-        subject,
-        group,
-        teacher,
-        startTime,
-        endTime,
-      } = row;
-
-      console.log("owner", ownerType);
-
-      const ownerResult: any =
-        ownerType == "Group"
-          ? await Group.find({ name: owner }, { _id: 1 }).exec()
-          : await User.find(
-              { $or: [{ firstName: owner, lastName: owner }] },
-              { _id: 1 }
-            ).exec();
-      console.log("ownerResult", ownerResult, ownerType === "Group");
-      const ownerId = ownerResult ? ownerResult?._id : null;
-
-      // Ensure that the subject is correctly fetched and extract its _id
-      const subjectResult: any = await Subject.find(
-        { name: subject },
-        { _id: 1 }
-      ).exec();
-      const subjectId = subjectResult ? subjectResult._id : null;
-
-      // Ensure group and teacher are correctly fetched
-      const groupResult = await Group.findOne(
-        { name: group },
-        { _id: 1 }
-      ).exec();
-      const groupId = groupResult ? groupResult._id : null;
-
-      const teacherResult = await User.findOne(
-        { $or: [{ firstName: teacher }, { lastName: teacher }] },
-        { _id: 1 }
-      ).exec();
-      const teacherId = teacherResult ? teacherResult._id : null;
-      console.log("ownerId", ownerId);
+      const subjectId = subjectResult?._id;
+      const groupId = groupResult?._id;
+      const teacherId = teacherResult?._id;
 
       const newEntry = {
         dayOfWeek,
         subject: subjectId,
-        group: ownerType == "Group" ? groupId : undefined,
-        teacher: ownerType === "Teacher" ? teacherId : undefined,
-        startTime,
-        endTime,
+        teacher: teacherId,
+        startTime: convertExcelTime(startTime),
+        endTime: convertExcelTime(endTime),
       };
 
-      const timeTable = await TimeTable.findOneAndUpdate(
-        {
-          ownerType,
-          owner: ownerId,
+      bulkOperations.push({
+        updateOne: {
+          filter: { group: groupId },
+          update: { $push: { entries: newEntry } },
+          upsert: true,
         },
-        { $push: { entries: newEntry } },
-        { upsert: true, new: true }
-      );
-
-      fs.unlinkSync(file);
-
-      if (timeTable) {
-        res.json(
-          new APIResponse(200, timeTable, "TimeTable uploaded successfully")
-        );
-      } else {
-        res.status(400);
-        throw new Error("Invalid data");
-      }
-    });
+      });
+    } catch (error) {
+      console.log("Error processing row:", error.message);
+    }
+  }
+  if (bulkOperations.length > 0) {
+    await TimeTable.deleteMany();
+    await TimeTable.bulkWrite(bulkOperations);
+    fs.unlinkSync(file);
+    return res.json(
+      new APIResponse(200, null, "Timetable uploaded successfully")
+    );
+  } else {
+    fs.unlinkSync(file);
+    res.status(400);
+    throw new Error("No data found in the file");
+  }
 });
 
-export { uploadTimeTable };
+// @desc Get All Timetable
+// @route POST /api/v1/calendar
+// @access Private/Admin
+const getAllTimeTables = asyncHandler(async (req, res, next): Promise<any> => {
+  const timeTables = await TimeTable.find({})
+    .populate({ path: "entries.subject", select: "name", model: "Subject" })
+    .populate({
+      path: "entries.teacher",
+      select: "firstName lastName",
+      model: "User",
+    })
+    .populate({ path: "group", select: "name", model: "Group" });
+  res.json(new APIResponse(200, timeTables));
+});
+
+// @desc Get Teacher Timetable
+// @route POST /api/v1/calendar/teacher
+// @access Private
+const getTeacherTimeTable = asyncHandler(
+  async (req, res, next): Promise<any> => {
+    const { role, _id } = req.user;
+
+    if (role !== "teacher") {
+      res.status(401);
+      throw new Error("Not authorized");
+    }
+
+    // const timeTable = await TimeTable.aggregate([
+    //   { $unwind: "$entries" },
+    //   { $match: { "entries.teacher": _id } },
+    // ]);
+
+    const timeTable = await TimeTable.aggregate([
+      { $unwind: "$entries" },
+
+      // Match the specific teacher by _id
+      { $match: { "entries.teacher": _id } },
+
+      // Populate the group name
+      {
+        $lookup: {
+          from: "groups", // The collection name for groups
+          localField: "group",
+          foreignField: "_id",
+          as: "group",
+        },
+      },
+      { $unwind: "$group" }, // Unwind to get a single group object instead of an array
+
+      // Populate the subject name inside entries
+      {
+        $lookup: {
+          from: "subjects", // The collection name for subjects
+          localField: "entries.subject",
+          foreignField: "_id",
+          as: "entries.subject",
+        },
+      },
+      { $unwind: "$entries.subject" }, // Unwind to get a single subject object
+
+      // Populate the teacher name inside entries
+      {
+        $lookup: {
+          from: "users", // The collection name for teachers
+          localField: "entries.teacher",
+          foreignField: "_id",
+          as: "entries.teacher",
+        },
+      },
+      { $unwind: "$entries.teacher" }, // Unwind to get a single teacher object
+
+      // Group the results back by timetable `_id`
+      {
+        $group: {
+          _id: "$_id",
+          group: { $first: { _id: "$group._id", name: "$group.name" } }, // Keep the group _id and name
+          entries: {
+            $push: {
+              _id: "$entries._id",
+              dayOfWeek: "$entries.dayOfWeek",
+              startTime: "$entries.startTime",
+              endTime: "$entries.endTime",
+              subject: {
+                _id: "$entries.subject._id",
+                name: "$entries.subject.name",
+              }, // Keep the subject _id and name
+              teacher: {
+                _id: "$entries.teacher._id",
+                firstName: "$entries.teacher.firstName",
+                lastName: "$entries.teacher.lastName",
+              }, // Keep teacher _id and name
+            },
+          },
+          createdAt: { $first: "$createdAt" },
+          updatedAt: { $first: "$updatedAt" },
+        },
+      },
+    ]);
+
+    res.json(new APIResponse(200, timeTable));
+  }
+);
+
+export { uploadTimeTable, getAllTimeTables, getTeacherTimeTable };

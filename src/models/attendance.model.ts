@@ -1,4 +1,4 @@
-import { Schema, model } from "mongoose";
+import { Schema, model, Types } from "mongoose";
 
 const attendanceSchema = new Schema(
   {
@@ -32,22 +32,19 @@ const attendanceSchema = new Schema(
     },
     records: [
       {
-        studentId: {
+        student: {
           type: Schema.Types.ObjectId,
           ref: "Student",
           required: true,
         },
         status: {
           type: String,
-          enum: ["present", "absent", "late"],
+          enum: ["present", "absent", "leave"],
           required: true,
         },
-        // reason: {
-        //   type: String,
-        //   required: function () {
-        //     return this.status === "absent";
-        //   },
-        // },
+        reason: {
+          type: String,
+        },
       },
     ],
   },
