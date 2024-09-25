@@ -32,7 +32,7 @@ const attendanceSchema = new Schema(
     },
     records: [
       {
-        student: {
+        studentId: {
           type: Schema.Types.ObjectId,
           ref: "Student",
           required: true,
