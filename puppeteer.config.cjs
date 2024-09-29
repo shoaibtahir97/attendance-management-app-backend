@@ -1,5 +1,5 @@
-import { join } from "path";
+const { join } = require("path");
 /**
  * @type {import("puppeteer").Configuration}
  */
-export default { cacheDirectory: join(process.cwd(), ".cache", "puppeteer") };
+module.exports = { cacheDirectory: join(__dirname, ".cache", "puppeteer") };
