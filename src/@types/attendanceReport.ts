@@ -1,3 +1,5 @@
+import { Document, Types } from "mongoose";
+
 export interface AttendanceReport {
   _id: string;
   date: string;
@@ -32,4 +34,20 @@ export interface ChartData {
       leave: number;
     };
   };
+}
+
+export interface AttendanceDocument extends Document {
+  date: Date;
+  group: Types.ObjectId | { name: string };
+  subject: Types.ObjectId | { name: string };
+  teacher: { _id: Types.ObjectId; firstName: string; lastName: string };
+  startTime: string;
+  endTime: string;
+  records: Record[];
+}
+
+export interface Record {
+  studentId: { _id: Types.ObjectId; firstName: string; lastName: string };
+  status: "present" | "absent" | "leave";
+  reason?: string;
 }

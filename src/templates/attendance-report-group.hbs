@@ -1,0 +1,79 @@
+<html lang="en">
+
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Attendance Report</title>
+    <link
+      rel="stylesheet"
+      href="https://maxcdn.bootstrapcdn.com/bootstrap/3.4.1/css/bootstrap.min.css"
+    />
+    <style>
+      table { width: 100%; border-collapse: collapse; } table, th, td { border:
+      1px solid black; } th, td { padding: 8px; text-align: center; } h1, h2 {
+      text-align: center; } body { margin: 15px } table { margin-top: 15px; }
+      @media print { .myDiv { break-inside: avoid } }
+    </style>
+    {{! tr {
+  page-break-inside: avoid; page-break-after: auto; } .page-break {
+  page-break-before: always; } .break-after { page-break-after: always; } td
+  { word-wrap: break-word; } .avoid-break { page-break-inside: avoid; } h1,
+  h3 { page-break-after: avoid; }
+  }}
+  </head>
+
+  <body>
+    <img src={{imageUrl}} alt="sclondon" style="width: 100px; height: auto;" />
+    <h1 class="text-center">Attendance Report</h1>
+
+    <div class="container text-center">
+      <h3>Group:
+        <b>{{groupName}}</b>
+        Subject:
+        <b>{{subjectName}}</b>
+        Teacher:
+        <b>{{teacherName}}</b>
+      </h3>
+
+    </div>
+
+    {{! <div id="chart" class="chart-container"></div> }}
+
+    <table>
+      <thead>
+        <tr>
+          <th>Student ID</th>
+          <th>Student Name</th>
+          <th>Total Classes</th>
+          <th>Classes Attended</th>
+          <th>Attendance Percentage</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{#each reportData}}
+          <tr>
+            <td>{{studentId}}</td>
+            <td>{{name}}</td>
+            <td>{{totalClasses}}</td>
+            <td>{{classesAttended}}</td>
+            <td>{{attendancePercentage}}%</td>
+          </tr>
+        {{/each}}
+      </tbody>
+
+    </table>
+    <div class="page-break"></div>
+    {{!-- <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+
+    <script>
+      var options = { chart: { type: 'bar', height: 400 }, series: [{ name:
+      'Attendance', data:
+      {{{attendanceChartData}}}
+      }], xaxis: { categories:
+      {{{studentNames}}}
+      } }; var chart = new ApexCharts(document.querySelector("#chart"),
+      options); chart.render();
+    </script> --}}
+  </body>
+
+</html>

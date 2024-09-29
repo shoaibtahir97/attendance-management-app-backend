@@ -42,9 +42,9 @@ const attendanceSchema = new Schema(
           enum: ["present", "absent", "leave"],
           required: true,
         },
-        reason: {
-          type: String,
-        },
+        // reason: {
+        //   type: String,
+        // },
       },
     ],
   },

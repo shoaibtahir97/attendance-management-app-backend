@@ -18,7 +18,7 @@ router
   .get(protect, getStudents)
   .post(protect, admin, registerStudent);
 
-router.route("/list").get(protect, admin, getStudentsList);
+router.route("/list").get(protect, getStudentsList);
 
 router
   .route("/upload")
