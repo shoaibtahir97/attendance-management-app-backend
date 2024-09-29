@@ -32,7 +32,7 @@ const attendanceSchema = new Schema(
     },
     records: [
       {
-        student: {
+        studentId: {
           type: Schema.Types.ObjectId,
           ref: "Student",
           required: true,
@@ -42,9 +42,9 @@ const attendanceSchema = new Schema(
           enum: ["present", "absent", "leave"],
           required: true,
         },
-        reason: {
-          type: String,
-        },
+        // reason: {
+        //   type: String,
+        // },
       },
     ],
   },

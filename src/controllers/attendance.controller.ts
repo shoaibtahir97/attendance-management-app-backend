@@ -1,9 +1,7 @@
-import { AttendanceRecord } from "../@types/attendanceRecord";
 import { Attendance } from "../models/attendance.model";
-import { Student } from "../models/student.model";
 import { APIResponse } from "../utils/APIResponse";
 import { asyncHandler } from "../utils/asyncHandler";
-import { Request, Response, NextFunction } from "express";
+import { Request, Response } from "express";
 
 // @desc   Fetch marked attendance
 // @route  GET /api/v1/attendance
@@ -11,16 +9,33 @@ import { Request, Response, NextFunction } from "express";
 const getAttendance = asyncHandler(async (req, res): Promise<any> => {
   const { date, subject, group } = req.query;
 
+  if (!date) {
+    res.status(400);
+    throw new Error("Date is required");
+  }
+
+  const parsedDate = new Date(date as string);
+
+  if (isNaN(parsedDate.getTime())) {
+    res.status(400);
+    throw new Error("Invalid date format");
+  }
+
+  const startOfDay = new Date(parsedDate.setHours(0, 0, 0, 0));
+  const endOfDay = new Date(parsedDate.setHours(23, 59, 59, 999));
+
   const attendance = await Attendance.findOne({
     group,
     subject,
-    date,
+    date: {
+      $gte: startOfDay,
+      $lt: endOfDay,
+    },
+  }).populate({
+    path: "records.studentId",
+    select: "firstName lastName studentId",
+    model: "Student",
   });
-  // .populate({
-  //   path: "records.student",
-  //   select: "firstName lastName",
-  //   model: "Student",
-  // });
 
   if (attendance) {
     return res.json(new APIResponse(200, attendance));
@@ -35,7 +50,7 @@ const getAttendance = asyncHandler(async (req, res): Promise<any> => {
 // @access Private
 const markAttendance = asyncHandler(
   async (req: Request, res: Response): Promise<any> => {
-    console.log("RequestId", req.user);
+    const { role } = req.user;
     const {
       subject,
       group,
@@ -61,9 +76,24 @@ const markAttendance = asyncHandler(
       date,
     });
 
-    if (isAttendanceMarked) {
+    if (isAttendanceMarked && role !== "admin") {
       res.status(409);
       throw new Error("Attendance is already marked");
+    } else if (isAttendanceMarked && role === "admin") {
+      await Attendance.findOneAndUpdate(
+        { _id: isAttendanceMarked._id },
+        {
+          subject,
+          group,
+          teacher,
+          date,
+          startTime,
+          endTime,
+          records: attendanceRecords,
+        },
+        { new: true }
+      );
+      return res.json(new APIResponse(200, "Attendance updated successfully"));
     }
 
     const attendance = new Attendance({
