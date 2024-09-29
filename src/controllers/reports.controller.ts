@@ -327,7 +327,8 @@ const downloadGroupAttendanceReportPdf = asyncHandler(
     const browser = await puppeteer.launch({
       headless: true,
       args: ["--no-sandbox", "--disable-setuid-sandbox"],
-      // executablePath: "/usr/bin/google-chrome-stable",
+
+      // executablePath: "../../usr/bin/google-chrome-stable",
     });
     const page = await browser.newPage();
     const content = await compile("attendance-report-group", data);
