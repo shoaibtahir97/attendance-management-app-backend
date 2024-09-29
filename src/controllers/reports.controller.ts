@@ -324,7 +324,10 @@ const downloadGroupAttendanceReportPdf = asyncHandler(
         "https://sclondon.org.uk/demo/static/media/logo-transparent.1cf57aac88c0a22d1762.png",
     };
 
-    const browser = await puppeteer.launch({ headless: true });
+    const browser = await puppeteer.launch({
+      headless: true,
+      args: ["--no-sandbox", "--disable-setuid-sandbox"],
+    });
     const page = await browser.newPage();
     const content = await compile("attendance-report-group", data);
     await page.setContent(content, { waitUntil: "networkidle2" });
