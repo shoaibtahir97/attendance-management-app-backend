@@ -7,6 +7,8 @@ import path from "path";
 import fs from "fs-extra";
 import moment from "moment";
 import { report } from "process";
+import { Student } from "../models/student.model";
+import { Course } from "../models/course.model";
 
 const compile = async (templateName: string, data: any) => {
   const filePath = path.join(
@@ -30,43 +32,11 @@ hbs.registerHelper("dateFormat", (value, format) =>
 const getStudentAttendanceReport = asyncHandler(async (req, res) => {
   const { studentId } = req.query;
 
-  const attendanceRecord = await Attendance.aggregate([
-    {
-      $unwind: "$records",
-    },
-    {
-      $match: { "$records.studentId": studentId },
-    },
-    {
-      $group: {
-        _id: "$subject",
-        totalClasses: { $sum: 1 },
-        attendedClasses: {
-          $sum: {
-            $cond: [{ $eq: ["$records.status", "present"] }, 1, 0],
-          },
-        },
-      },
-    },
-    {
-      $lookup: {
-        from: "subjects",
-        localField: "_id",
-        foreignField: "_id",
-        as: "subjectInfo",
-      },
-    },
-    {
-      $project: {
-        subjectName: { $arrayElemAt: ["$subjectInfo.name", 0] },
-        totalClasses: 1,
-        attendedClasses: 1,
-        attendancePercentage: {
-          $multiply: [{ $divide: ["$attendedClasses", "$totalClasses"] }, 100],
-        },
-      },
-    },
-  ]);
+  const student = await Student.findOne({ studentId });
+
+  if (student) {
+    const course = await Course.findOne({ courseId: student?.courseName });
+  }
 
   // const studentAttendanceMap: any = {};
 
