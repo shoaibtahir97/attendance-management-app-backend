@@ -512,16 +512,23 @@ const downloadGroupAttendanceReportPdf = asyncHandler(
     const browser = await puppeteer.launch({
       headless: true,
       args: ["--no-sandbox", "--disable-setuid-sandbox"],
+
+      // executablePath: "../../usr/bin/google-chrome-stable",
     });
     const page = await browser.newPage();
     const content = await compile("attendance-report-group", data);
     await page.setContent(content, { waitUntil: "networkidle2" });
     await page.emulateMediaType("screen");
+    const pdfFolder = path.join(__dirname, "../../public/temp");
+
     const pdfPath = path.join(
-      __dirname,
-      "../../public/temp",
-      `attendance_report_group${groupName}_${subjectName}.pdf`
+      pdfFolder,
+      `attendance_report_${groupName}_${subjectName}.pdf`
     );
+
+    if (!(await fs.pathExists(pdfFolder))) {
+      await fs.mkdirp(pdfFolder);
+    }
 
     const pdfBuffer = await page.pdf({
       path: pdfPath,
