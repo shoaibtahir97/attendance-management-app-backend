@@ -40,6 +40,8 @@ const getStudentAttendanceReport = asyncHandler(async (req, res) => {
 
   // const studentAttendanceMap: any = {};
 
+  const attendanceRecord = await Attendance.find([{ $unwind: "$records" }]);
+
   // attendanceRecord?.forEach((record) => {
   //   const totalClasses = attendanceRecord.length;
   //   record.records.forEach((student: any) => {

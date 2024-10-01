@@ -235,6 +235,7 @@ const registerBulkStudents = asyncHandler(
       const course = await Course.findOne({
         name: student["Course Name "],
       }).exec();
+
       let courseId = course ? course?._id : null;
       if (!course) {
         const newCourse = await Course.create({
