@@ -158,12 +158,25 @@ const toggleGroupStatus = asyncHandler(async (req, res, next): Promise<any> => {
 // @route GET /api/v1/groups/list
 // @access Private
 const getGroupsList = asyncHandler(async (req, res, next): Promise<any> => {
+  const { course } = req.query;
+
   const groups = await Group.find({}, { name: 1 });
 
-  const response = groups.map((group) => ({
-    value: group?._id,
-    label: group?.name,
-  }));
+  const response = groups.map((group) => {
+    if (course === "null") {
+      if (group.course === null) {
+        return {
+          value: group?._id,
+          label: group?.name,
+        };
+      } else {
+        return {
+          value: group?._id,
+          label: group?.name,
+        };
+      }
+    }
+  });
 
   res.json(new APIResponse(200, response));
 });

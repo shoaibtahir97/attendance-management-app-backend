@@ -39,9 +39,9 @@ const getCourses = asyncHandler(async (req, res, next): Promise<any> => {
 // @route  POST /api/v1/courses
 // @access Private/Admin
 const createCourse = asyncHandler(async (req, res, next) => {
-  let { name, code, modules } = req.body;
+  let { name, code, cohort, modules } = req.body;
 
-  if ([name, code].some((field) => field?.trim() === undefined)) {
+  if ([name, code, cohort].some((field) => field?.trim() === undefined)) {
     res.status(400);
     throw new Error("All fields are required");
   }
@@ -53,7 +53,7 @@ const createCourse = asyncHandler(async (req, res, next) => {
 
   name = name?.toLowerCase();
 
-  const isCourseExist = await Course.findOne({ name, code });
+  const isCourseExist = await Course.findOne({ $and: [{ name }, { cohort }] });
 
   if (isCourseExist) {
     res.status(400);
@@ -63,6 +63,7 @@ const createCourse = asyncHandler(async (req, res, next) => {
   const course = await Course.create({
     name,
     code,
+    cohort: new Date(cohort).toISOString(),
     modules,
   });
 
