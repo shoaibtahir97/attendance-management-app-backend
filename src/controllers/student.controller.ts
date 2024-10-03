@@ -218,51 +218,57 @@ const registerBulkStudents = asyncHandler(
     for (const student of studentData) {
       const existingStudent = await Student.findOne({
         $or: [
-          { studentId: student["Student ID "] },
-          { phone: student["Phone "], email: student["Email "] },
+          { studentId: student["Student ID"] },
+          { phone: student["Phone"], email: student["Email"] },
         ],
       });
-      // Get Group Id
-      const group = await Group.findOne({ name: student["Group "] }).exec();
-      let groupId = group ? group?._id : null;
-      if (!group) {
-        const newGroup = await Group.create({
-          name: student["Group "],
-        });
-        groupId = newGroup?._id;
-      }
+
+      let cohortDate = parseExcelDate(student["Cohort Date"]);
+
       //  Get Course Id
       const course = await Course.findOne({
-        name: student["Course Name "],
+        name: student["Course"].toLowerCase(),
       }).exec();
 
       let courseId = course ? course?._id : null;
       if (!course) {
         const newCourse = await Course.create({
-          name: student["Course Name "],
+          name: student["Course"].toLowerCase(),
+          cohort: new Date(cohortDate!).toISOString(),
         });
         courseId = newCourse?._id;
       }
 
-      let dobDate = parseExcelDate(student["DOB "]);
+      // Get Group Id
+      const group = await Group.findOne({ name: student["Group"] }).exec();
+      let groupId = group ? group?._id : null;
+      if (!group) {
+        const newGroup = await Group.create({
+          name: student["Group"],
+          course: courseId,
+        });
+        groupId = newGroup?._id;
+      }
+
+      let dobDate = parseExcelDate(student["DOB"]);
 
       if (existingStudent) {
         // Update the existing student record with the fields from the Excel data
-        (existingStudent.studentId = student["Student ID "]),
-          (existingStudent.firstName = student["First name "]),
-          (existingStudent.lastName = student["Last name "]),
+        (existingStudent.studentId = student["Student ID"]),
+          (existingStudent.firstName = student["First name"]),
+          (existingStudent.lastName = student["Last name"]),
           (existingStudent.DOB = dobDate ? dobDate : new Date("1970-01-01")),
-          (existingStudent.phone = student["Phone "]),
-          (existingStudent.email = student["Email "]),
-          (existingStudent.nationality = student["Nationality "]),
+          (existingStudent.phone = student["Phone"]),
+          (existingStudent.email = student["Email"]),
+          (existingStudent.nationality = student["Nationality"]),
           (existingStudent.group = groupId!),
           (existingStudent.courseName = courseId!),
           (existingStudent.year =
-            student["Year "] === "First year "
+            student["Year"] === "First year"
               ? 1
-              : student["Year "] === "Second year "
+              : student["Year"] === "Second year"
                 ? 2
-                : student["Year "] === "Third year "
+                : student["Year"] === "Third year"
                   ? 3
                   : 0),
           // Update other fields as needed
@@ -271,23 +277,23 @@ const registerBulkStudents = asyncHandler(
       } else {
         // student["DOB "]
         const newStudent = new Student({
-          studentId: student["Student ID "],
-          firstName: student["First name "],
-          lastName: student["Last name "],
+          studentId: student["Student ID"],
+          firstName: student["First name"],
+          lastName: student["Last name"],
           DOB: dobDate ? dobDate : new Date("1970-01-01"),
-          phone: student["Phone "],
-          email: student["Email "],
-          nationality: student["Nationality "],
+          phone: student["Phone"],
+          email: student["Email"],
+          nationality: student["Nationality"],
           group: groupId,
           courseName: courseId,
           year:
-            student["Year "] === "Foundation year "
+            student["Year"] === "Foundation year"
               ? 0
-              : student["Year "] === "First year "
+              : student["Year"] === "First year"
                 ? 1
-                : student["Year "] === "Second year "
+                : student["Year"] === "Second year"
                   ? 2
-                  : student["Year "] === "Third year "
+                  : student["Year"] === "Third year"
                     ? 3
                     : null,
         });
