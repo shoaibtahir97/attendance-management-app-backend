@@ -18,7 +18,7 @@ const studentSchema = new Schema(
     },
     studentId: { type: String, unique: true, required: true },
     DOB: { type: Date, required: true },
-    phone: { type: String, required: true },
+    phone: { type: String },
     email: {
       type: String,
       required: true,
