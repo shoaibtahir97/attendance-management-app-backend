@@ -27,6 +27,7 @@ import courseRouter from "./routes/course.route";
 import timetableRouter from "./routes/timetable.route";
 import mailRouter from "./routes/mail.route";
 import reportRouter from "./routes/reports.route";
+import admissionRouter from "./routes/admission.route";
 import { errorHandler, notFound } from "./utils/APIError";
 
 app.use("/api/v1/users", userRouter);
@@ -38,6 +39,7 @@ app.use("/api/v1/subjects", subjectRouter);
 app.use("/api/v1/timetable", timetableRouter);
 app.use("/api/v1/mail", mailRouter);
 app.use("/api/v1/reports", reportRouter);
+app.use("/api/v1/admissions", admissionRouter);
 
 app.use(notFound);
 app.use(errorHandler);
