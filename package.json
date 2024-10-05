@@ -7,7 +7,7 @@
     "build": "tsc",
     "start": "node dist/src/index.js",
     "dev:tsc": "tsc --watch --preserveWatchOutput",
-    "dev:node": "node --enable-source-maps --watch dist/index.js",
+    "dev:node": "node --enable-source-maps --watch dist/src/index.js",
     "dev": "pnpm run \"/dev:/\"",
     "postinstall": "puppeteer install"
   },
@@ -46,6 +46,7 @@
     "mongoose-aggregate-paginate-v2": "^1.1.2",
     "multer": "1.4.5-lts.1",
     "nodemailer": "^6.9.15",
+    "pdf-lib": "^1.17.1",
     "pdfkit": "^0.15.0",
     "puppeteer": "^23.4.1",
     "xlsx": "^0.18.5"
