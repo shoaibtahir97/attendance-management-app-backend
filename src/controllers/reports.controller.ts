@@ -5,10 +5,10 @@ import puppeteer from "puppeteer";
 import hbs from "handlebars";
 import path from "path";
 import fs from "fs-extra";
-import moment from "moment";
 import { report } from "process";
 import { Student } from "../models/student.model";
 import { Course } from "../models/course.model";
+import dayjs from "dayjs";
 
 const compile = async (templateName: string, data: any) => {
   const filePath = path.join(
@@ -23,7 +23,7 @@ const compile = async (templateName: string, data: any) => {
 };
 
 hbs.registerHelper("dateFormat", (value, format) =>
-  moment(value).format(format)
+  dayjs(value).format(format)
 );
 
 // @desc Get Group Attendance Report
