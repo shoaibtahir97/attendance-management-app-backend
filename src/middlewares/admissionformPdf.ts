@@ -2,7 +2,7 @@ import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
 import { AdmissionForm } from "../@types/admissionForm";
 import fs from "fs-extra";
 import path from "path";
-import moment from "moment";
+import dayjs from "dayjs";
 
 const declarationText = [
   "By ticking the check box below, I agree to Stratford College London processing personal data contained in this from or other data which the College may obtain from me or other people. I agree to the processing of such data for any purpose connected with my studies (including UCAS via the RPA data transfer) or my health and safety whilst on the premises or for any legitimate reason including communication with me following the completion of my studies. In addition, I agree to the College processing personal data described as “Sensitive Data” within the meaning of the United Kingdom Data Protection Act 2018,such processing to be undertaken for any purposes as indicated in the declaration. The organisation is committed to preserving the privacy of its students and employees and to complying with the requirements of the General Data Protection Regulations (GDPR) 2018. To achieve this commitment information about our students, employees and other clients and contacts must be collected and used fairly, stored safely and not unlawfully disclosed to any other person. I confirm that the information provided on this application form is true, complete and accurate to the best of my knowledge. I understand that if I am offered a place on a course with Stratford College London (SCL), if any information is found to be incorrect, SCL or Canterbury Christchurch University (CCCU) may take appropriate action which could result in withdrawal from the course. I have read, understood and agree to the above",
@@ -179,7 +179,7 @@ async function createEditablePDF(formData: AdmissionForm) {
     font,
   });
   const DOBField = form.createTextField("DOB");
-  DOBField.setText(moment(formData?.DOB!).format("DD/MM/YYYY") || "");
+  DOBField.setText(dayjs(formData?.DOB).format("DD/MM/YYYY") || "");
   DOBField.addToPage(page, {
     x: 180,
     y: height - 244,
@@ -529,7 +529,7 @@ async function createEditablePDF(formData: AdmissionForm) {
       `dateOfCompletion${index}`
     );
     dateOfCompletionField.setText(
-      moment(qualification?.dateOfCompletion!).format("DD/MM/YYYY") || ""
+      dayjs(qualification?.dateOfCompletion!).format("DD/MM/YYYY") || ""
     );
     dateOfCompletionField.addToPage(page2, {
       x: 470,
@@ -625,7 +625,7 @@ async function createEditablePDF(formData: AdmissionForm) {
 
   formData?.workExperience?.forEach((workDetails, index) => {
     const fromField = form.createTextField(`from${index}`);
-    fromField.setText(moment(workDetails?.from!).format("DD/MM/YYYY") || "");
+    fromField.setText(dayjs(workDetails?.from!).format("DD/MM/YYYY") || "");
     fromField.addToPage(page2, {
       x: 50,
       y: height2 - 400 - (index + 1) * 20,
@@ -634,7 +634,7 @@ async function createEditablePDF(formData: AdmissionForm) {
     });
 
     const toField = form.createTextField(`to${index}`);
-    toField.setText(moment(workDetails?.to!).format("DD/MM/YYYY") || "");
+    toField.setText(dayjs(workDetails?.to!).format("DD/MM/YYYY") || "");
     toField.addToPage(page2, {
       x: 130,
       y: height2 - 400 - (index + 1) * 20,
@@ -910,9 +910,7 @@ async function createEditablePDF(formData: AdmissionForm) {
   });
 
   const declarationDate = form.createTextField("declarationDate");
-  declarationDate.setText(
-    moment(formData.declarationDate).format("DD/MM/YYYY")
-  );
+  declarationDate.setText(dayjs(formData.declarationDate).format("DD/MM/YYYY"));
   declarationDate.addToPage(page3, {
     x: 350,
     y: height3 - 310,
