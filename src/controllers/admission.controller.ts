@@ -5,6 +5,7 @@ import { asyncHandler } from "../utils/asyncHandler";
 import fs from "fs-extra";
 import nodemailer from "nodemailer";
 import { APIResponse } from "../utils/APIResponse";
+import path from "path";
 
 interface MulterFileProps {
   [fieldname: string]: Express.Multer.File[];
@@ -16,7 +17,22 @@ const submitAdmissionForm = asyncHandler(
     const uploadedDocuments = req.files as MulterFileProps;
 
     const pdfBytes = await createEditablePDF(formData);
-    const pdfPath = `../../public/temp/admission_form_${formData.firstName}-${formData.lastName}.pdf`;
+    const pdfDir = path.join(__dirname, "../../public/temp");
+
+    if (!fs.existsSync(pdfDir)) {
+      fs.mkdirSync(pdfDir, { recursive: true });
+    }
+
+    const pdfPath = path.join(
+      pdfDir,
+      `admission_form_${formData.firstName}-${formData.lastName}.pdf`
+    );
+
+    // const pdfPath = path.join(
+    //   __dirname,
+    //   `../../public/temp/admission_form_${formData.firstName}-${formData.lastName}.pdf`
+    // );
+    // const pdfPath = `../../public/temp/admission_form_${formData.firstName}-${formData.lastName}.pdf`;
     fs.writeFileSync(pdfPath, pdfBytes);
 
     // res.setHeader(
