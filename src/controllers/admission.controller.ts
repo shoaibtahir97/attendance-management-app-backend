@@ -83,18 +83,17 @@ const sendEmailWithPdf = async (
 
   const transporter = nodemailer.createTransport({
     host: "mail.sclondon.org.uk",
-    port: 465,
+    port: 587,
     secure: false,
     auth: {
-      user: "mail@sclondon.org.uk",
-      pass: "8Kifu*12$+iflGS",
+      user: "testmail@sclondon.org.uk",
+      pass: "123asd!@#ASD",
     },
   });
 
   const mailOptions = {
-    from: "mail@sclondon.org.uk",
-    to: "admin@sclondon.ac.uk, admissions@sclondon.ac.uk, applications@sclondon.ac.uk, shoaibtahir97@gmail.com",
-
+    from: "testmail@sclondon.org.uk",
+    to: "admin@sclondon.ac.uk, admissions@sclondon.ac.uk, applications@sclondon.ac.uk",
     subject: "New Admission Form Submission",
     text: "Please find the attached admission form PDF and documents",
     attachments: [
