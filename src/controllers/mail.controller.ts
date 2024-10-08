@@ -44,20 +44,6 @@ const sendMail = asyncHandler(async (req, res, next) => {
     }
     res.json(new APIResponse(200, null, "Mail sent successfully"));
     if (file) fs.unlinkSync(file);
-    // const mail = await Mail.create({
-    //   from: user?.email,
-    //   recipients: recipients,
-    //   subject: subject,
-    //   body: body,
-    // });
-
-    // if (mail) {
-    //   res.json(new APIResponse(200, null, "Mail sent successfully"));
-    //   if (file) fs.unlinkSync(file);
-    // } else {
-    //   res.status(500);
-    //   throw new Error("Mail could not be sent");
-    // }
   });
 });
 
