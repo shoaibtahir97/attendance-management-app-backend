@@ -83,17 +83,25 @@ const sendEmailWithPdf = async (
 
   const transporter = nodemailer.createTransport({
     host: "mail.sclondon.org.uk",
-    port: 587,
-    secure: false,
+    port: 465,
+    secure: true,
     auth: {
       user: "testmail@sclondon.org.uk",
       pass: "123asd!@#ASD",
     },
+    connectionTimeout: 30000,
   });
+
+  const emails = [
+    "admin@sclondon.ac.uk",
+    "admissions@sclondon.ac.uk",
+    "applications@sclondon.ac.uk",
+    "shoaibtahir97@gmail.com",
+  ];
 
   const mailOptions = {
     from: "testmail@sclondon.org.uk",
-    to: "admin@sclondon.ac.uk, admissions@sclondon.ac.uk, applications@sclondon.ac.uk",
+    to: emails,
     subject: "New Admission Form Submission",
     text: "Please find the attached admission form PDF and documents",
     attachments: [
@@ -104,24 +112,13 @@ const sendEmailWithPdf = async (
       },
       ...documents,
     ],
+
     tls: {
       rejectUnauthorized: false,
     },
   };
 
-  return transporter.sendMail(
-    mailOptions
-    // , async (error, info) => {
-    // if (error) {
-    //   if (pdfPath) fs.unlinkSync(pdfPath);
-    //   console.log("error", error);
-    //   res.status(500);
-    //   throw new Error("Mail could not be sent");
-    // }
-    // res.json(new APIResponse(200, null, "Mail sent successfully"));
-    // if (file) fs.unlinkSync(file);
-    // }
-  );
+  return await transporter.sendMail(mailOptions);
 };
 
 export { submitAdmissionForm };
