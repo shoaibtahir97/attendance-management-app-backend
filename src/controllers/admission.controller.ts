@@ -93,7 +93,7 @@ const sendEmailWithPdf = async (
 
   const mailOptions = {
     from: "testmail@sclondon.org.uk",
-    to: "shoaibtahir97@gmail.com",
+    to: "admin@sclondon.ac.uk",
     subject: "New Admission Form Submission",
     text: "Please find the attached admission form PDF and documents",
     attachments: [
