@@ -28,42 +28,37 @@ const submitAdmissionForm = asyncHandler(
       `admission_form_${formData.firstName}-${formData.lastName}.pdf`
     );
 
-    // const pdfPath = path.join(
-    //   __dirname,
-    //   `../../public/temp/admission_form_${formData.firstName}-${formData.lastName}.pdf`
-    // );
-    // const pdfPath = `../../public/temp/admission_form_${formData.firstName}-${formData.lastName}.pdf`;
     fs.writeFileSync(pdfPath, pdfBytes);
 
-    // res.setHeader(
-    //   "Content-Disposition",
-    //   `attachment; filename=admission_form_${formData.firstName}_${formData.lastName}.pdf`
-    // );
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename=admission_form_${formData.firstName}_${formData.lastName}.pdf`
+    );
 
-    // // Send the PDF as a binary response
-    // res.send(Buffer.from(pdfBytes));
-    try {
-      await sendEmailWithPdf(pdfPath, uploadedDocuments, formData.firstName);
-      res.json(
-        new APIResponse(200, null, "Admission form submitted successfully")
-      );
-      fs.unlinkSync(pdfPath);
-      if (Array.isArray(uploadedDocuments)) {
-        uploadedDocuments.forEach((docs) => {
-          fs.unlinkSync(docs.path);
-        });
-      }
-    } catch (error) {
-      if (pdfPath) fs.unlinkSync(pdfPath);
-      if (Array.isArray(uploadedDocuments)) {
-        uploadedDocuments.forEach((docs) => {
-          fs.unlinkSync(docs.path);
-        });
-      }
-      console.log("error", error);
-      res.status(500);
-      throw new Error("Admission form submission failed");
-    }
+    // Send the PDF as a binary response
+    res.send(Buffer.from(pdfBytes));
+    // try {
+    //   await sendEmailWithPdf(pdfPath, uploadedDocuments, formData.firstName);
+    //   res.json(
+    //     new APIResponse(200, null, "Admission form submitted successfully")
+    //   );
+    //   fs.unlinkSync(pdfPath);
+    //   if (Array.isArray(uploadedDocuments)) {
+    //     uploadedDocuments.forEach((docs) => {
+    //       fs.unlinkSync(docs.path);
+    //     });
+    //   }
+    // } catch (error) {
+    //   if (pdfPath) fs.unlinkSync(pdfPath);
+    //   if (Array.isArray(uploadedDocuments)) {
+    //     uploadedDocuments.forEach((docs) => {
+    //       fs.unlinkSync(docs.path);
+    //     });
+    //   }
+    //   console.log("error", error);
+    //   res.status(500);
+    //   throw new Error("Admission form submission failed");
+    // }
   }
 );
 
