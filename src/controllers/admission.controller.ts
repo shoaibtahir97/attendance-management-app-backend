@@ -4,8 +4,8 @@ import createEditablePDF from "../middlewares/admissionformPdf";
 import { asyncHandler } from "../utils/asyncHandler";
 import fs from "fs-extra";
 import nodemailer from "nodemailer";
-import { APIResponse } from "../utils/APIResponse";
 import path from "path";
+import { APIResponse } from "../utils/APIResponse";
 
 interface MulterFileProps {
   [fieldname: string]: Express.Multer.File[];
@@ -28,19 +28,13 @@ const submitAdmissionForm = asyncHandler(
       `admission_form_${formData.firstName}-${formData.lastName}.pdf`
     );
 
-    // const pdfPath = path.join(
-    //   __dirname,
-    //   `../../public/temp/admission_form_${formData.firstName}-${formData.lastName}.pdf`
-    // );
-    // const pdfPath = `../../public/temp/admission_form_${formData.firstName}-${formData.lastName}.pdf`;
     fs.writeFileSync(pdfPath, pdfBytes);
 
+    // Send the PDF as a binary response
     // res.setHeader(
     //   "Content-Disposition",
     //   `attachment; filename=admission_form_${formData.firstName}_${formData.lastName}.pdf`
     // );
-
-    // // Send the PDF as a binary response
     // res.send(Buffer.from(pdfBytes));
     try {
       await sendEmailWithPdf(pdfPath, uploadedDocuments, formData.firstName);

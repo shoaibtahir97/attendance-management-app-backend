@@ -19,7 +19,7 @@ export interface AdmissionForm {
   disability: string;
   additionalSupport: string;
   feePaymentMethod: string;
-  englishQualificationLevel: string;
+  englishQualifications: EnglishQualificationsEntity[] | null;
   qualifications?: QualificationsEntity[] | null;
   workExperience?: WorkExperienceEntity[] | null;
   referenceDetails: string;
@@ -27,6 +27,14 @@ export interface AdmissionForm {
   declaration: boolean;
   declarationDate: string;
 }
+
+export interface EnglishQualificationsEntity {
+  awardingBody: string;
+  dateOfCompletion: string;
+  institute: string;
+  level: string;
+}
+
 export interface QualificationsEntity {
   institute: string;
   qualification: string;
