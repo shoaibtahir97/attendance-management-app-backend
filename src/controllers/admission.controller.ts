@@ -4,7 +4,6 @@ import createEditablePDF from "../middlewares/admissionformPdf";
 import { asyncHandler } from "../utils/asyncHandler";
 import fs from "fs-extra";
 import nodemailer from "nodemailer";
-import { APIResponse } from "../utils/APIResponse";
 import path from "path";
 
 interface MulterFileProps {
