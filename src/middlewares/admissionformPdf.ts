@@ -4,10 +4,6 @@ import fs from "fs-extra";
 import path from "path";
 import dayjs from "dayjs";
 
-const declarationText = [
-  "By ticking the check box below, I agree to Stratford College London processing personal data contained in this from or other data which the College may obtain from me or other people. I agree to the processing of such data for any purpose connected with my studies (including UCAS via the RPA data transfer) or my health and safety whilst on the premises or for any legitimate reason including communication with me following the completion of my studies. In addition, I agree to the College processing personal data described as “Sensitive Data” within the meaning of the United Kingdom Data Protection Act 2018,such processing to be undertaken for any purposes as indicated in the declaration. The organisation is committed to preserving the privacy of its students and employees and to complying with the requirements of the General Data Protection Regulations (GDPR) 2018. To achieve this commitment information about our students, employees and other clients and contacts must be collected and used fairly, stored safely and not unlawfully disclosed to any other person. I confirm that the information provided on this application form is true, complete and accurate to the best of my knowledge. I understand that if I am offered a place on a course with Stratford College London (SCL), if any information is found to be incorrect, SCL or Canterbury Christchurch University (CCCU) may take appropriate action which could result in withdrawal from the course. I have read, understood and agree to the above",
-];
-
 async function createEditablePDF(formData: AdmissionForm) {
   const pdfDoc = await PDFDocument.create();
   let page = pdfDoc.addPage([595.28, 841.89]);
