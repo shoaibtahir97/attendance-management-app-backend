@@ -5,6 +5,7 @@ import { asyncHandler } from "../utils/asyncHandler";
 import fs from "fs-extra";
 import nodemailer from "nodemailer";
 import path from "path";
+import { APIResponse } from "../utils/APIResponse";
 
 interface MulterFileProps {
   [fieldname: string]: Express.Multer.File[];
@@ -29,35 +30,34 @@ const submitAdmissionForm = asyncHandler(
 
     fs.writeFileSync(pdfPath, pdfBytes);
 
-    res.setHeader(
-      "Content-Disposition",
-      `attachment; filename=admission_form_${formData.firstName}_${formData.lastName}.pdf`
-    );
-
     // Send the PDF as a binary response
-    res.send(Buffer.from(pdfBytes));
-    // try {
-    //   await sendEmailWithPdf(pdfPath, uploadedDocuments, formData.firstName);
-    //   res.json(
-    //     new APIResponse(200, null, "Admission form submitted successfully")
-    //   );
-    //   fs.unlinkSync(pdfPath);
-    //   if (Array.isArray(uploadedDocuments)) {
-    //     uploadedDocuments.forEach((docs) => {
-    //       fs.unlinkSync(docs.path);
-    //     });
-    //   }
-    // } catch (error) {
-    //   if (pdfPath) fs.unlinkSync(pdfPath);
-    //   if (Array.isArray(uploadedDocuments)) {
-    //     uploadedDocuments.forEach((docs) => {
-    //       fs.unlinkSync(docs.path);
-    //     });
-    //   }
-    //   console.log("error", error);
-    //   res.status(500);
-    //   throw new Error("Admission form submission failed");
-    // }
+    // res.setHeader(
+    //   "Content-Disposition",
+    //   `attachment; filename=admission_form_${formData.firstName}_${formData.lastName}.pdf`
+    // );
+    // res.send(Buffer.from(pdfBytes));
+    try {
+      await sendEmailWithPdf(pdfPath, uploadedDocuments, formData.firstName);
+      res.json(
+        new APIResponse(200, null, "Admission form submitted successfully")
+      );
+      fs.unlinkSync(pdfPath);
+      if (Array.isArray(uploadedDocuments)) {
+        uploadedDocuments.forEach((docs) => {
+          fs.unlinkSync(docs.path);
+        });
+      }
+    } catch (error) {
+      if (pdfPath) fs.unlinkSync(pdfPath);
+      if (Array.isArray(uploadedDocuments)) {
+        uploadedDocuments.forEach((docs) => {
+          fs.unlinkSync(docs.path);
+        });
+      }
+      console.log("error", error);
+      res.status(500);
+      throw new Error("Admission form submission failed");
+    }
   }
 );
 
