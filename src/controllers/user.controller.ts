@@ -133,7 +133,6 @@ const getUserProfile = asyncHandler(async (req, res, next): Promise<any> => {
 // @route  PUT api/v1/users/profile
 // @access Private
 const updateUserProfile = asyncHandler(async (req, res, next): Promise<any> => {
-  console.log("request", req.body);
   const user = await User.findById(req.user._id);
 
   if (user) {
@@ -147,7 +146,6 @@ const updateUserProfile = asyncHandler(async (req, res, next): Promise<any> => {
     if (req.body.password) {
       user.password = req.body.password;
     }
-    console.log("user", user);
     const updatedUser = await user.save();
 
     res.json(new APIResponse(200, updatedUser.toJSON()));
@@ -185,7 +183,6 @@ const getUsers = asyncHandler(async (req, res, next): Promise<any> => {
 
   const totalUsers = await User.countDocuments();
   const filteredUsers = await User.countDocuments(queryObj);
-  console.log("queryObj", queryObj);
   const users = await User.find(queryObj)
     .limit(recordsPerPageNum)
     .skip(pageNum * recordsPerPageNum);
@@ -265,38 +262,45 @@ const getUsersList = asyncHandler(async (req, res, next) => {
   }
 });
 
-// const sendInviteLink = asyncHandler(async (req, res, next) => {
-//   const { email, teacherId, firstName, lastName, role, subjects, phone } =
-//     req.body;
+const sendInviteLink = asyncHandler(async (req, res, next): Promise<any> => {
+  const { email, firstName, gender, lastName, phone, role, subjects } =
+    req.body;
 
-//   if (
-//     [firstName, lastName, phone, email, role, subjects].some(
-//       (field) => field?.trim() === ""
-//     )
-//   ) {
-//     res.status(400);
-//     throw new Error("All fields must be filled");
-//   }
+  if (
+    [firstName, lastName, phone, email, role, gender].some(
+      (field) => field?.trim() === ""
+    )
+  ) {
+    res.status(400);
+    throw new Error("All fields must be filled");
+  }
 
-//   const isTeacherRegistered = await User.findOne({
-//     $or: [{ email }, { phone }],
-//   });
+  if (role === "teacher" && subjects.length === 0) {
+    res.status(400);
+    throw new Error("Teacher's  subject are required");
+  }
 
-//   if (isTeacherRegistered) {
-//     res.status(409);
-//     throw new Error("Teacher already registered");
-//   }
+  const isTeacherRegistered = await User.findOne({
+    $or: [{ email }, { phone }],
+  });
 
-//   const teacher = await User.create({
-//     firstName,
-//     lastName,
-//     email,
-//     phone,
-//     role,
-//     subjects,
-//   });
-//   return res.json(new APIResponse(200, null, "Email sent  successfully"));
-// });
+  if (isTeacherRegistered) {
+    res.status(409);
+    throw new Error("Teacher already registered");
+  }
+
+  const teacher = await User.create({
+    firstName,
+    lastName,
+    email,
+    phone,
+    role,
+    gender,
+    subjects,
+    hasPendingInvitation: true,
+  });
+  return res.json(new APIResponse(200, null, "Email sent  successfully"));
+});
 
 // const registerBulkStudents = asyncHandler(
 //   async (req, res, next): Promise<any> => {
@@ -406,5 +410,5 @@ export {
   updateUserById,
   deleteUser,
   getUsersList,
-  // sendInviteLink,
+  sendInviteLink,
 };

@@ -17,6 +17,7 @@ export interface IUser extends Document {
   userId: string;
   subjects?: string[] | AdminResponse[];
   isActive: boolean;
+  hasPendingInvitation: boolean;
   timeTable?: any;
   matchPassword(enteredPassword: string): Promise<boolean>;
 }
@@ -46,6 +47,7 @@ const userSchema = new Schema<IUser>(
     subjects: [{ type: Schema.Types.ObjectId, ref: "Subject" }],
     timeTable: { type: Schema.Types.ObjectId, ref: "TimeTable" },
     isActive: { type: Boolean, default: false },
+    hasPendingInvitation: { type: Boolean, default: true },
     // groups: [{ type: Schema.Types.ObjectId, ref: "Group" }],
   },
   { timestamps: true }
