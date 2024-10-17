@@ -1,5 +1,6 @@
 import { Router } from "express";
 import {
+  deleteStudent,
   getStudentById,
   getStudents,
   getStudentsList,
@@ -16,7 +17,8 @@ const router = Router();
 router
   .route("/")
   .get(protect, getStudents)
-  .post(protect, admin, registerStudent);
+  .post(protect, admin, registerStudent)
+  .delete(protect, admin, deleteStudent);
 
 router.route("/list").get(protect, getStudentsList);
 

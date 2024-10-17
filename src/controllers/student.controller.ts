@@ -227,13 +227,14 @@ const registerBulkStudents = asyncHandler(
 
       //  Get Course Id
       const course = await Course.findOne({
-        name: student["Course"].toLowerCase(),
+        name: student["Course"]?.toLowerCase(),
+        cohort: new Date(cohortDate!).toISOString(),
       }).exec();
 
       let courseId = course ? course?._id : null;
       if (!course) {
         const newCourse = await Course.create({
-          name: student["Course"].toLowerCase(),
+          name: student["Course"]?.toLowerCase(),
           cohort: new Date(cohortDate!).toISOString(),
         });
         courseId = newCourse?._id;
@@ -264,7 +265,7 @@ const registerBulkStudents = asyncHandler(
           (existingStudent.group = groupId!),
           (existingStudent.courseName = courseId!),
           (existingStudent.year =
-            student["Year"] === "First year"
+            student["Year"] === "Foundation year"
               ? 1
               : student["Year"] === "Second year"
                 ? 2
@@ -330,6 +331,13 @@ const getStudentsList = asyncHandler(async (req, res, next) => {
   }
 });
 
+const deleteStudent = asyncHandler(async (req, res, next) => {
+  const studentIds = req.body.studentIds;
+
+  await Student.deleteMany({ _id: { $in: studentIds } });
+  res.json(new APIResponse(200, null, "Students deleted successfully"));
+});
+
 export {
   getStudents,
   getStudentById,
@@ -338,4 +346,5 @@ export {
   toggleStudentStatus,
   registerBulkStudents,
   getStudentsList,
+  deleteStudent,
 };
