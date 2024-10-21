@@ -163,6 +163,7 @@ const getTeacherTimeTable = asyncHandler(
               subject: {
                 _id: "$entries.subject._id",
                 name: "$entries.subject.name",
+                code: "$entries.subject.code",
               }, // Keep the subject _id and name
               teacher: {
                 _id: "$entries.teacher._id",
