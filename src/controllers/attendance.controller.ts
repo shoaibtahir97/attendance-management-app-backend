@@ -1,3 +1,4 @@
+import dayjs from "dayjs";
 import { Attendance } from "../models/attendance.model";
 import { APIResponse } from "../utils/APIResponse";
 import { asyncHandler } from "../utils/asyncHandler";
@@ -75,10 +76,27 @@ const markAttendance = asyncHandler(
       subject,
       date,
     });
-
-    if (isAttendanceMarked && role !== "admin") {
-      res.status(409);
-      throw new Error("Attendance is already marked");
+    if (
+      isAttendanceMarked &&
+      role === "teacher" &&
+      dayjs(date).isSame(dayjs(), "D")
+    ) {
+      await Attendance.findOneAndUpdate(
+        { _id: isAttendanceMarked._id },
+        {
+          subject,
+          group,
+          teacher,
+          date,
+          startTime,
+          endTime,
+          records: attendanceRecords,
+        },
+        { new: true }
+      );
+      return res.json(new APIResponse(200, "Attendance updated successfully"));
+      // res.status(409);
+      // throw new Error("Attendance is already marked");
     } else if (isAttendanceMarked && role === "admin") {
       await Attendance.findOneAndUpdate(
         { _id: isAttendanceMarked._id },
