@@ -1,5 +1,6 @@
 import { Course } from "../models/course.model";
 import { Group } from "../models/group.model";
+import { Student } from "../models/student.model";
 import { APIResponse } from "../utils/APIResponse";
 import { asyncHandler } from "../utils/asyncHandler";
 
@@ -23,10 +24,31 @@ const getCourses = asyncHandler(async (req, res, next): Promise<any> => {
   const filteredCourses = await Course.countDocuments(queryObj);
   const courses = await Course.find(queryObj)
     .limit(recordsPerPageNum)
-    .skip(pageNum * recordsPerPageNum);
+    .skip(pageNum * recordsPerPageNum)
+    .lean();
+
+  const studentsCount = await Student.aggregate([
+    {
+      $group: { _id: "$courseName", studentCount: { $sum: 1 } },
+    },
+  ]);
+  const studentCountMap = studentsCount?.reduce(
+    (acc, item) => {
+      acc[item?._id?.toString()] = item?.studentCount;
+      return acc;
+    },
+    {} as Record<string, number>
+  );
+
+  const coursesWithStudentCount = courses?.map((course) => {
+    return {
+      ...course,
+      students: studentCountMap[course?._id?.toString()] || 0,
+    };
+  });
 
   const response = {
-    courses: courses,
+    courses: coursesWithStudentCount,
     totalRecordsCount: totalCourses,
     filteredRecordsCount: filteredCourses,
     totalPages: Math.ceil(totalCourses / recordsPerPageNum),
@@ -39,9 +61,13 @@ const getCourses = asyncHandler(async (req, res, next): Promise<any> => {
 // @route  POST /api/v1/courses
 // @access Private/Admin
 const createCourse = asyncHandler(async (req, res, next) => {
-  let { name, code, cohort, modules } = req.body;
+  let { name, code, cohortStartDate, cohortEndDate, modules } = req.body;
 
-  if ([name, code, cohort].some((field) => field?.trim() === undefined)) {
+  if (
+    [name, code, cohortStartDate, cohortEndDate].some(
+      (field) => field?.trim() === undefined
+    )
+  ) {
     res.status(400);
     throw new Error("All fields are required");
   }
@@ -53,7 +79,9 @@ const createCourse = asyncHandler(async (req, res, next) => {
 
   name = name?.toLowerCase();
 
-  const isCourseExist = await Course.findOne({ $and: [{ name }, { cohort }] });
+  const isCourseExist = await Course.findOne({
+    $and: [{ name }, { cohortStartDate }],
+  });
 
   if (isCourseExist) {
     res.status(400);
@@ -63,7 +91,8 @@ const createCourse = asyncHandler(async (req, res, next) => {
   const course = await Course.create({
     name,
     code,
-    cohort: new Date(cohort).toISOString(),
+    cohortStartDate: new Date(cohortStartDate).toISOString(),
+    cohortEndDate: new Date(cohortEndDate).toISOString(),
     modules,
   });
 
