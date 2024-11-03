@@ -1,5 +1,5 @@
+import { format } from "date-fns";
 import { Course } from "../models/course.model";
-import { Group } from "../models/group.model";
 import { Student } from "../models/student.model";
 import { APIResponse } from "../utils/APIResponse";
 import { asyncHandler } from "../utils/asyncHandler";
@@ -141,20 +141,28 @@ const updateCourse = asyncHandler(async (req, res, next): Promise<any> => {
 // @route GET /api/v1/groups/list
 // @access Private
 const getCoursesList = asyncHandler(async (req, res, next): Promise<any> => {
-  const courses = await Course.find({}, { name: 1 });
+  const courses = await Course.find({}, { name: 1, cohortStartDate: 1 });
 
-  const response = courses.map((course) => ({
-    value: course?._id,
-    label: course?.name,
-  }));
+  const response = courses.map((course) => {
+    const cohortStartDate = course?.cohortStartDate
+      ? new Date(course.cohortStartDate)
+      : null;
+    const formattedDate = cohortStartDate
+      ? format(cohortStartDate, "MMM yy")
+      : "N/A"; // Fallback to "N/A" if date is invalid
 
+    return {
+      value: course?._id,
+      label: `${course?.name} - ${formattedDate}`,
+    };
+  });
   res.json(new APIResponse(200, response));
 });
 
 export {
   createCourse,
-  getCourses,
   getCourseById,
+  getCourses,
   getCoursesList,
   updateCourse,
 };
