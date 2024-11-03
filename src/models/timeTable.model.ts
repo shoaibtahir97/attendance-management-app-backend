@@ -1,4 +1,4 @@
-import { Document, Schema, model, Types } from "mongoose";
+import { Document, model, Schema, Types } from "mongoose";
 
 export interface TimeTableDocument extends Document {
   group: Types.ObjectId;
@@ -57,6 +57,10 @@ const timeTableSchema = new Schema<TimeTableDocument>(
           required: true,
         },
         endTime: {
+          type: String,
+          required: true,
+        },
+        room: {
           type: String,
           required: true,
         },
