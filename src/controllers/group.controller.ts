@@ -68,7 +68,7 @@ const getGroups = asyncHandler(async (req, res, next): Promise<any> => {
     groups.map(async (group) => {
       const course = await Course.findById(group?.course, {
         name: 1,
-        cohort: 1,
+        cohortStartDate: 1,
       }).exec();
       return {
         ...group.toObject(),
@@ -175,9 +175,9 @@ const getGroupsList = asyncHandler(async (req, res, next): Promise<any> => {
 
 export {
   createGroup,
-  getGroups,
   getGroupById,
-  updateGroup,
-  toggleGroupStatus,
+  getGroups,
   getGroupsList,
+  toggleGroupStatus,
+  updateGroup,
 };
