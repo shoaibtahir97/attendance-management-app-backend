@@ -23,7 +23,7 @@ const courseSchema = new Schema(
     code: { type: String },
     name: { type: String, required: true },
     cohortStartDate: { type: Date, required: true },
-    cohortEndDate: { type: Date, required: true },
+    cohortEndDate: { type: Date },
     modules: [moduleSchema],
   },
   { timestamps: true }
