@@ -1,10 +1,10 @@
-import { asyncHandler } from "../utils/asyncHandler";
-import { Student } from "../models/student.model";
-import { APIResponse } from "../utils/APIResponse";
-import { Group } from "../models/group.model";
+import fs from "fs";
 import xlsx from "xlsx";
 import { Course } from "../models/course.model";
-import fs from "fs";
+import { Group } from "../models/group.model";
+import { Student } from "../models/student.model";
+import { APIResponse } from "../utils/APIResponse";
+import { asyncHandler } from "../utils/asyncHandler";
 import { parseExcelDate } from "../utils/formatDateTime";
 
 // @desc   Fetch all student
@@ -215,91 +215,106 @@ const registerBulkStudents = asyncHandler(
     const sheet = workbook.Sheets[sheetName!];
     const studentData: any = xlsx.utils.sheet_to_json(sheet!);
 
+    const bulkOperations = [];
     for (const student of studentData) {
       const existingStudent = await Student.findOne({
         $or: [
           { studentId: student["Student ID"] },
-          { phone: student["Phone"], email: student["Email"] },
+
+          { email: student["Email"] },
         ],
       });
 
       let cohortDate = parseExcelDate(student["Cohort Date"]);
 
-      //  Get Course Id
-      const course = await Course.findOne({
-        name: student["Course"]?.toLowerCase(),
-        cohort: new Date(cohortDate!).toISOString(),
-      }).exec();
-
-      let courseId = course ? course?._id : null;
-      if (!course) {
-        const newCourse = await Course.create({
+      //  Get or Create Course
+      const course = await Course.findOneAndUpdate(
+        {
           name: student["Course"]?.toLowerCase(),
-          cohort: new Date(cohortDate!).toISOString(),
-        });
-        courseId = newCourse?._id;
-      }
+          cohortStartDate: new Date(cohortDate!)?.toISOString(),
+        },
+        {
+          $setOnInsert: {
+            name: student["Course"]?.toLowerCase(),
+            cohortStartDate: new Date(cohortDate!)?.toString(),
+          },
+        },
+        { upsert: true, new: true }
+      ).exec();
 
-      // Get Group Id
-      const group = await Group.findOne({ name: student["Group"] }).exec();
-      let groupId = group ? group?._id : null;
-      if (!group) {
-        const newGroup = await Group.create({
+      // Get  or Create Group
+      const group = await Group.findOneAndUpdate(
+        {
           name: student["Group"],
-          course: courseId,
-        });
-        groupId = newGroup?._id;
-      }
+        },
+        { $setOnInsert: { name: student["Group"], course: course?._id } },
+        { upsert: true, new: true }
+      );
 
       let dobDate = parseExcelDate(student["DOB"]);
 
       if (existingStudent) {
-        // Update the existing student record with the fields from the Excel data
-        (existingStudent.studentId = student["Student ID"]),
-          (existingStudent.firstName = student["First name"]),
-          (existingStudent.lastName = student["Last name"]),
-          (existingStudent.DOB = dobDate ? dobDate : new Date("1970-01-01")),
-          (existingStudent.phone = student["Phone"]),
-          (existingStudent.email = student["Email"]),
-          (existingStudent.nationality = student["Nationality"]),
-          (existingStudent.group = groupId!),
-          (existingStudent.courseName = courseId!),
-          (existingStudent.year =
-            student["Year"] === "Foundation year"
-              ? 1
-              : student["Year"] === "Second year"
-                ? 2
-                : student["Year"] === "Third year"
-                  ? 3
-                  : 0),
-          // Update other fields as needed
-
-          await existingStudent.save();
-      } else {
-        // student["DOB "]
-        const newStudent = new Student({
-          studentId: student["Student ID"],
-          firstName: student["First name"],
-          lastName: student["Last name"],
-          DOB: dobDate ? dobDate : new Date("1970-01-01"),
-          phone: student["Phone"],
-          email: student["Email"],
-          nationality: student["Nationality"],
-          group: groupId,
-          courseName: courseId,
-          year:
-            student["Year"] === "Foundation year"
-              ? 0
-              : student["Year"] === "First year"
-                ? 1
-                : student["Year"] === "Second year"
-                  ? 2
-                  : student["Year"] === "Third year"
-                    ? 3
-                    : null,
+        bulkOperations.push({
+          updateOne: {
+            filter: { _id: existingStudent._id },
+            update: {
+              $set: {
+                studentId: student["Student ID"],
+                firstName: student["First name"],
+                lastName: student["Last name"],
+                gender: student["Gender"],
+                DOB: dobDate || new Date("1970-01-01"),
+                phone: student["Phone"],
+                email: student["Email"],
+                nationality: student["Nationality"],
+                group: group._id,
+                courseName: course._id,
+                year:
+                  student["Year"] === "Foundation year"
+                    ? 0
+                    : student["Year"] === "First year"
+                      ? 1
+                      : student["Year"] === "Second year"
+                        ? 2
+                        : student["Year"] === "Third year"
+                          ? 3
+                          : null,
+              },
+            },
+          },
         });
-        newStudent.save();
+      } else {
+        bulkOperations.push({
+          insertOne: {
+            document: {
+              studentId: student["Student ID"],
+              firstName: student["First name"],
+              lastName: student["Last name"],
+              gender: student["Gender"],
+              DOB: dobDate || new Date("1970-01-01"),
+              phone: student["Phone"],
+              email: student["Email"],
+              nationality: student["Nationality"],
+              group: group._id,
+              courseName: course._id,
+              year:
+                student["Year"] === "Foundation year"
+                  ? 0
+                  : student["Year"] === "First year"
+                    ? 1
+                    : student["Year"] === "Second year"
+                      ? 2
+                      : student["Year"] === "Third year"
+                        ? 3
+                        : null,
+            },
+          },
+        });
       }
+    }
+
+    if (bulkOperations.length > 0) {
+      await Student.bulkWrite(bulkOperations);
     }
     fs.unlinkSync(file);
     res.json(new APIResponse(201, null, "File uploaded successfully"));
@@ -339,12 +354,12 @@ const deleteStudent = asyncHandler(async (req, res, next) => {
 });
 
 export {
-  getStudents,
-  getStudentById,
-  registerStudent,
-  updateStudent,
-  toggleStudentStatus,
-  registerBulkStudents,
-  getStudentsList,
   deleteStudent,
+  getStudentById,
+  getStudents,
+  getStudentsList,
+  registerBulkStudents,
+  registerStudent,
+  toggleStudentStatus,
+  updateStudent,
 };
