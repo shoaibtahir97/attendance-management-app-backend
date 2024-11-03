@@ -1,4 +1,4 @@
-import { Schema, model, Types } from "mongoose";
+import { model, Schema } from "mongoose";
 import { moduleEnum } from "./course.model";
 
 const studentSchema = new Schema(
@@ -16,12 +16,17 @@ const studentSchema = new Schema(
       lowercase: true,
       trim: true,
     },
-    studentId: { type: String, unique: true, required: true },
-    DOB: { type: Date, required: true },
+    studentId: { type: String },
+    DOB: {
+      type: Date,
+      // required: true
+    },
+    gender: { type: String, required: true },
+    otherGender: { type: String },
     phone: { type: String },
     email: {
       type: String,
-      required: true,
+      // required: true,
       unique: true,
       lowercase: true,
     },
@@ -34,7 +39,7 @@ const studentSchema = new Schema(
     },
     nationality: {
       type: String,
-      required: true,
+      // required: true,
     },
     numOfWarningLettersIssued: [
       {
