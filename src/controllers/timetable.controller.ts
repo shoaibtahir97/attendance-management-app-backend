@@ -1,13 +1,12 @@
-import { asyncHandler } from "../utils/asyncHandler";
 import fs from "fs";
-import { TimeTable } from "../models/timeTable.model";
-import { Subject } from "../models/subject.model";
+import xlsx from "xlsx";
 import { Group } from "../models/group.model";
+import { Subject } from "../models/subject.model";
+import { TimeTable } from "../models/timeTable.model";
 import { User } from "../models/user.model";
 import { APIResponse } from "../utils/APIResponse";
-import xlsx from "xlsx";
+import { asyncHandler } from "../utils/asyncHandler";
 import { convertExcelTime } from "../utils/formatDateTime";
-import mongoose, { Types } from "mongoose";
 
 // @desc Upload Timetable
 // @route POST /api/v1/calendar/upload
@@ -22,8 +21,9 @@ const uploadTimeTable = asyncHandler(async (req, res, next): Promise<any> => {
 
   const bulkOperations: any[] = [];
   for (const row of worksheet) {
-    const { group, dayOfWeek, subject, teacher, startTime, endTime } = row;
-    console.log({ startTime, endTime });
+    const { group, dayOfWeek, subject, teacher, startTime, endTime, room } =
+      row;
+    const [teacherFirstName, teacherLastName] = teacher.split(" ");
     try {
       const [subjectResult, groupResult, teacherResult] = await Promise.all([
         await Subject.findOne({ name: subject }, { _id: 1 }).exec(),
@@ -32,25 +32,25 @@ const uploadTimeTable = asyncHandler(async (req, res, next): Promise<any> => {
           {
             $or: [
               {
-                firstName: teacher.split(" ")[0],
-                lastName: teacher.split(" ")[1],
+                firstName: teacherFirstName,
+                lastName: teacherLastName,
               },
             ],
           },
           { _id: 1 }
         ).exec(),
       ]);
-
       const subjectId = subjectResult?._id;
       const groupId = groupResult?._id;
       const teacherId = teacherResult?._id;
-
+      console.log(teacherResult, subject, dayOfWeek);
       const newEntry = {
         dayOfWeek,
         subject: subjectId,
         teacher: teacherId,
         startTime: convertExcelTime(startTime),
         endTime: convertExcelTime(endTime),
+        room,
       };
 
       bulkOperations.push({
@@ -89,7 +89,16 @@ const getAllTimeTables = asyncHandler(async (req, res, next): Promise<any> => {
       select: "firstName lastName",
       model: "User",
     })
-    .populate({ path: "group", select: "name", model: "Group" });
+    .populate({
+      path: "group",
+      select: "name",
+      model: "Group",
+      populate: {
+        path: "course",
+        select: "cohortStartDate cohortEndDate",
+        model: "Course",
+      },
+    });
   res.json(new APIResponse(200, timeTables));
 });
 
@@ -104,11 +113,6 @@ const getTeacherTimeTable = asyncHandler(
       res.status(401);
       throw new Error("Not authorized");
     }
-
-    // const timeTable = await TimeTable.aggregate([
-    //   { $unwind: "$entries" },
-    //   { $match: { "entries.teacher": _id } },
-    // ]);
 
     const timeTable = await TimeTable.aggregate([
       { $unwind: "$entries" },
@@ -127,6 +131,16 @@ const getTeacherTimeTable = asyncHandler(
       },
       { $unwind: "$group" }, // Unwind to get a single group object instead of an array
 
+      {
+        $lookup: {
+          from: "courses",
+          localField: "group.course",
+          foreignField: "_id",
+          as: "group.course",
+        },
+      },
+
+      { $unwind: "$group.course" },
       // Populate the subject name inside entries
       {
         $lookup: {
@@ -153,7 +167,17 @@ const getTeacherTimeTable = asyncHandler(
       {
         $group: {
           _id: "$_id",
-          group: { $first: { _id: "$group._id", name: "$group.name" } }, // Keep the group _id and name
+          group: {
+            $first: {
+              _id: "$group._id",
+              name: "$group.name",
+              course: {
+                _id: "$group.course._id",
+                cohortStartDate: "$group.course.cohortStartDate",
+                cohortEndDate: "$group.course.cohortEndDate",
+              },
+            },
+          }, // Keep the group _id and name
           entries: {
             $push: {
               _id: "$entries._id",
@@ -182,4 +206,4 @@ const getTeacherTimeTable = asyncHandler(
   }
 );
 
-export { uploadTimeTable, getAllTimeTables, getTeacherTimeTable };
+export { getAllTimeTables, getTeacherTimeTable, uploadTimeTable };
