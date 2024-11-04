@@ -1,6 +1,6 @@
 require("dotenv").config();
-import app from "./app.js";
 import https from "https";
+import app from "./app.js";
 import connectDB from "./db/index.js";
 
 const PORT = process.env.PORT;
@@ -10,7 +10,7 @@ const keepAlive = () => {
     () => {
       https.get("https://attendance-management-app-backend-3kdw.onrender.com");
     },
-    15 * 60 * 1000 //15 minutes interval
+    5 * 60 * 1000 //15 minutes interval
   );
 };
 
