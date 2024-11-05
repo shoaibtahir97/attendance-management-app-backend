@@ -1,11 +1,10 @@
-import { file } from "pdfkit";
-import { AdmissionForm } from "../@types/admissionForm";
-import createEditablePDF from "../middlewares/admissionformPdf";
-import { asyncHandler } from "../utils/asyncHandler";
 import fs from "fs-extra";
 import nodemailer from "nodemailer";
 import path from "path";
+import { AdmissionForm } from "../@types/admissionForm";
+import createEditablePDF from "../middlewares/admissionformPdf";
 import { APIResponse } from "../utils/APIResponse";
+import { asyncHandler } from "../utils/asyncHandler";
 
 interface MulterFileProps {
   [fieldname: string]: Express.Multer.File[];
@@ -67,6 +66,8 @@ const sendEmailWithPdf = async (
   studentName: string
 ) => {
   let documents: { filename: string; path: string; contentType: string }[] = [];
+  const { MAIL_HOST, MAIL_PASSWORD, MAIL_USERNAME } = process.env;
+
   if (Array.isArray(uploadedDocuments)) {
     documents = uploadedDocuments.map((doc) => ({
       filename: doc?.filename,
@@ -76,12 +77,12 @@ const sendEmailWithPdf = async (
   }
 
   const transporter = nodemailer.createTransport({
-    host: "mail.sclondon.org.uk",
+    host: MAIL_HOST,
     port: 465,
     secure: true,
     auth: {
-      user: "testmail@sclondon.org.uk",
-      pass: "123asd!@#ASD",
+      user: MAIL_USERNAME,
+      pass: MAIL_PASSWORD,
     },
     connectionTimeout: 30000,
   });
@@ -94,7 +95,7 @@ const sendEmailWithPdf = async (
   ];
 
   const mailOptions = {
-    from: "testmail@sclondon.org.uk",
+    from: MAIL_USERNAME,
     to: emails,
     subject: "New Admission Form Submission",
     text: "Please find the attached admission form PDF and documents",
