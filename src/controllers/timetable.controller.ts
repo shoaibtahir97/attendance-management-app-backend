@@ -1,3 +1,4 @@
+import dayjs from "dayjs";
 import fs from "fs";
 import xlsx from "xlsx";
 import { Group } from "../models/group.model";
@@ -82,24 +83,151 @@ const uploadTimeTable = asyncHandler(async (req, res, next): Promise<any> => {
 // @route POST /api/v1/calendar
 // @access Private/Admin
 const getAllTimeTables = asyncHandler(async (req, res, next): Promise<any> => {
-  const timeTables = await TimeTable.find({})
-    .populate({ path: "entries.subject", select: "name", model: "Subject" })
-    .populate({
-      path: "entries.teacher",
-      select: "firstName lastName",
-      model: "User",
-    })
-    .populate({
-      path: "group",
-      select: "name",
-      model: "Group",
-      populate: {
-        path: "course",
-        select: "cohortStartDate cohortEndDate",
-        model: "Course",
+  const { day } = req.query;
+  const todayDate = dayjs().startOf("day").toDate();
+
+  if (day) {
+    const timeTables = await TimeTable.aggregate([
+      {
+        $unwind: "$entries",
       },
-    });
-  res.json(new APIResponse(200, timeTables));
+      {
+        $match: {
+          "entries.dayOfWeek": day,
+        },
+      },
+      {
+        $lookup: {
+          from: "groups",
+          localField: "group",
+          foreignField: "_id",
+          as: "group",
+        },
+      },
+      { $unwind: "$group" },
+
+      {
+        $lookup: {
+          from: "courses",
+          localField: "group.course",
+          foreignField: "_id",
+          as: "group.course",
+        },
+      },
+
+      { $unwind: "$group.course" },
+      {
+        $lookup: {
+          from: "subjects",
+          localField: "entries.subject",
+          foreignField: "_id",
+          as: "entries.subject",
+        },
+      },
+      { $unwind: "$entries.subject" },
+
+      {
+        $lookup: {
+          from: "users", // The collection name for teachers
+          localField: "entries.teacher",
+          foreignField: "_id",
+          as: "entries.teacher",
+        },
+      },
+      { $unwind: "$entries.teacher" }, // Unwind to get a single teacher object
+
+      {
+        $match: {
+          "group.course.cohortStartDate": {
+            $lte: todayDate,
+          },
+          "group.course.cohortEndDate": {
+            $gte: todayDate,
+          },
+        },
+      },
+
+      // {
+      //   $lookup: {
+      //     from: "coverclasses",
+      //     let: { entryId: "$entries._id", todayDate },
+      //     pipeline: [
+      //       {
+      //         $match: {
+      //           $expr: {
+      //             $and: [
+      //               { $eq: ["$timetableEntry", "$$entryId"] },
+      //               { $eq: ["$date", "$$todayDate"] },
+      //             ],
+      //           },
+      //         },
+      //       },
+      //       {
+      //         $lookup: {
+      //           from: "users",
+      //           localField: "coverTeacher",
+      //           foreignField: "_id",
+      //           as: "coverTeacher",
+      //         },
+      //       },
+      //       { $unwind: "$coverTeacher" },
+      //     ],
+      //     as: "coverClass",
+      //   },
+      // },
+
+      {
+        $project: {
+          _id: 0,
+          timetableEntryId: "$entries._id",
+          group: "$group.name",
+          subject: "$entries.subject.name",
+          startTime: "$entries.startTime",
+          endTime: "$entries.endTime",
+          room: "$entries.room",
+          teacher: {
+            firstName: "$entries.teacher.firstName",
+            lastName: "$entries.teacher.lastName",
+            // $cond: {
+            //   if: {
+            //     $gt: [{ $size: "$coverClass" }, 0],
+            //   },
+            //   then: {
+            //     firstName: {
+            //       $arrayElemAt: ["$coverClass.coverTeacher.firstName", 0],
+            //     },
+            //     lastName: {
+            //       $arrayElemAt: ["$coverClass.coverTeacher.lastName", 0],
+            //     },
+            //   },
+            //   else: {
+            // },
+            // },
+          },
+        },
+      },
+    ]);
+    res.json(new APIResponse(200, timeTables));
+  } else {
+    const timeTables = await TimeTable.find({})
+      .populate({ path: "entries.subject", select: "name", model: "Subject" })
+      .populate({
+        path: "entries.teacher",
+        select: "firstName lastName",
+        model: "User",
+      })
+      .populate({
+        path: "group",
+        select: "name",
+        model: "Group",
+        populate: {
+          path: "course",
+          select: "cohortStartDate cohortEndDate",
+          model: "Course",
+        },
+      });
+    res.json(new APIResponse(200, timeTables));
+  }
 });
 
 // @desc Get Teacher Timetable
