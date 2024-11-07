@@ -1,5 +1,3 @@
-import { IUser } from "./src/models/user.model";
-
 export {};
 
 declare global {
@@ -18,6 +16,10 @@ declare global {
       MONGODB_URI: string;
       NODE_ENV: string;
       PORT: number;
+
+      MAIL_HOST: string;
+      MAIL_USERNAME: string;
+      MAIL_PASSWORD: string;
 
       ACCESS_TOKEN_SECRET: string;
       ACCESS_TOKEN_EXPIRY: string;
