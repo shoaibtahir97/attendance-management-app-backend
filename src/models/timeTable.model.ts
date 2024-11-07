@@ -18,6 +18,7 @@ export interface TimeTableEntries {
   teacher: Types.ObjectId;
   startTime: string;
   endTime: string;
+  _id?: Types.ObjectId;
 }
 
 const timeTableSchema = new Schema<TimeTableDocument>(
