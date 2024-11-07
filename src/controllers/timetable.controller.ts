@@ -83,7 +83,7 @@ const uploadTimeTable = asyncHandler(async (req, res, next): Promise<any> => {
 // @route POST /api/v1/calendar
 // @access Private/Admin
 const getAllTimeTables = asyncHandler(async (req, res, next): Promise<any> => {
-  const { day } = req.body;
+  const { day } = req.query;
   const todayDate = dayjs().startOf("day").toDate();
 
   if (day) {
@@ -147,34 +147,34 @@ const getAllTimeTables = asyncHandler(async (req, res, next): Promise<any> => {
         },
       },
 
-      {
-        $lookup: {
-          from: "coverclasses",
-          let: { entryId: "$entries._id", todayDate },
-          pipeline: [
-            {
-              $match: {
-                $expr: {
-                  $and: [
-                    { $eq: ["$timetableEntry", "$$entryId"] },
-                    { $eq: ["$date", "$$todayDate"] },
-                  ],
-                },
-              },
-            },
-            {
-              $lookup: {
-                from: "users",
-                localField: "coverTeacher",
-                foreignField: "_id",
-                as: "coverTeacher",
-              },
-            },
-            { $unwind: "$coverTeacher" },
-          ],
-          as: "coverClass",
-        },
-      },
+      // {
+      //   $lookup: {
+      //     from: "coverclasses",
+      //     let: { entryId: "$entries._id", todayDate },
+      //     pipeline: [
+      //       {
+      //         $match: {
+      //           $expr: {
+      //             $and: [
+      //               { $eq: ["$timetableEntry", "$$entryId"] },
+      //               { $eq: ["$date", "$$todayDate"] },
+      //             ],
+      //           },
+      //         },
+      //       },
+      //       {
+      //         $lookup: {
+      //           from: "users",
+      //           localField: "coverTeacher",
+      //           foreignField: "_id",
+      //           as: "coverTeacher",
+      //         },
+      //       },
+      //       { $unwind: "$coverTeacher" },
+      //     ],
+      //     as: "coverClass",
+      //   },
+      // },
 
       {
         $project: {
@@ -186,23 +186,23 @@ const getAllTimeTables = asyncHandler(async (req, res, next): Promise<any> => {
           endTime: "$entries.endTime",
           room: "$entries.room",
           teacher: {
-            $cond: {
-              if: {
-                $gt: [{ $size: "$coverClass" }, 0],
-              },
-              then: {
-                firstName: {
-                  $arrayElemAt: ["$coverClass.coverTeacher.firstName", 0],
-                },
-                lastName: {
-                  $arrayElemAt: ["$coverClass.coverTeacher.lastName", 0],
-                },
-              },
-              else: {
-                firstName: "$entries.teacher.firstName",
-                lastName: "$entries.teacher.lastName",
-              },
-            },
+            firstName: "$entries.teacher.firstName",
+            lastName: "$entries.teacher.lastName",
+            // $cond: {
+            //   if: {
+            //     $gt: [{ $size: "$coverClass" }, 0],
+            //   },
+            //   then: {
+            //     firstName: {
+            //       $arrayElemAt: ["$coverClass.coverTeacher.firstName", 0],
+            //     },
+            //     lastName: {
+            //       $arrayElemAt: ["$coverClass.coverTeacher.lastName", 0],
+            //     },
+            //   },
+            //   else: {
+            // },
+            // },
           },
         },
       },
