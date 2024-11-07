@@ -94,6 +94,7 @@ const registerStudent = asyncHandler(async (req, res, next): Promise<any> => {
     DOB,
     group,
     courseName,
+    gender,
     year,
     nationality,
   } = req.body;
@@ -109,6 +110,7 @@ const registerStudent = asyncHandler(async (req, res, next): Promise<any> => {
       DOB,
       group,
       courseName,
+      gender,
       year,
       nationality,
     ].some((field) => field?.trim() === "")
@@ -137,6 +139,7 @@ const registerStudent = asyncHandler(async (req, res, next): Promise<any> => {
     DOB,
     group,
     courseName,
+    gender,
     year,
     nationality,
   });

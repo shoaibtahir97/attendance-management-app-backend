@@ -22,7 +22,6 @@ const studentSchema = new Schema(
       // required: true
     },
     gender: { type: String, required: true },
-    otherGender: { type: String },
     phone: { type: String },
     email: {
       type: String,
