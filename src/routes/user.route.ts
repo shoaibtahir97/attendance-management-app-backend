@@ -1,17 +1,18 @@
 import { Router } from "express";
 import {
   authUser,
-  registerUser,
-  logoutUser,
-  getUserProfile,
-  updateUserProfile,
-  getUsers,
-  getUserById,
-  updateUserById,
   deleteUser,
+  getUserById,
+  getUserProfile,
+  getUsers,
   getUsersList,
+  logoutUser,
+  registerUser,
+  requestPasswordReset,
+  updateUserById,
+  updateUserProfile,
 } from "../controllers/user.controller";
-import { protect, admin } from "../middlewares/auth.middleware";
+import { admin, protect } from "../middlewares/auth.middleware";
 
 const router = Router();
 
@@ -36,5 +37,7 @@ router
   .get(protect, admin, getUserById)
   .put(protect, admin, updateUserById)
   .delete(protect, admin, deleteUser);
+
+router.route("/request-password-reset").post(requestPasswordReset);
 
 export default router;

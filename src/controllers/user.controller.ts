@@ -1,10 +1,11 @@
+import nodemailer from "nodemailer";
+import { Subject } from "../models/subject.model";
+import { User } from "../models/user.model";
 import { APIResponse } from "../utils/APIResponse";
 import { asyncHandler } from "../utils/asyncHandler";
-import { User } from "../models/user.model";
 import generateToken from "../utils/generateToken";
-import { Group } from "../models/group.model";
-import { Subject } from "../models/subject.model";
-import xlsx from "xlsx";
+
+const { MAIL_HOST, MAIL_PASSWORD, MAIL_USERNAME } = process.env;
 
 // @desc   Auth User and get token
 // @route  POST api/v1/users/login
@@ -114,6 +115,51 @@ const logoutUser = asyncHandler(async (req, res, next): Promise<any> => {
 
   return res.json(new APIResponse(200, "Logged out successfully"));
 });
+
+// @desc Reset Password
+
+const requestPasswordReset = asyncHandler(
+  async (req, res, next): Promise<any> => {
+    const { email } = req.body;
+    const user = await User.findOne({ email });
+
+    if (!user) {
+      res.status(404);
+      throw new Error("User not found");
+    }
+
+    const resetToken = user.generateResetToken();
+    await user.save();
+    const resetUrl = `https://sclondon.org.uk/portal/${resetToken}`;
+    const transporter = nodemailer.createTransport({
+      host: MAIL_HOST,
+      port: 465,
+      secure: true,
+      auth: {
+        user: MAIL_USERNAME,
+        pass: MAIL_PASSWORD,
+      },
+    });
+
+    const mailOptions = {
+      from: MAIL_USERNAME,
+      to: email,
+      subject: "Password Reset Request",
+      // html: body,
+      text: `You requested a password reset. Click the following link to reset your password: ${resetUrl}`,
+      tls: {
+        rejectUnauthorized: false,
+      },
+    };
+
+    transporter.sendMail(mailOptions, (err, info) => {
+      if (err) {
+        return res.status(500).json({ message: "Error sending email" });
+      }
+      res.json(new APIResponse(200, null, "Password reset email sent"));
+    });
+  }
+);
 
 // @desc   Get User Profile
 // @route  GET api/v1/users/profile
@@ -401,14 +447,15 @@ const sendInviteLink = asyncHandler(async (req, res, next): Promise<any> => {
 
 export {
   authUser,
-  registerUser,
-  logoutUser,
-  getUserProfile,
-  updateUserProfile,
-  getUsers,
-  getUserById,
-  updateUserById,
   deleteUser,
+  getUserById,
+  getUserProfile,
+  getUsers,
   getUsersList,
+  logoutUser,
+  registerUser,
+  requestPasswordReset,
   sendInviteLink,
+  updateUserById,
+  updateUserProfile,
 };

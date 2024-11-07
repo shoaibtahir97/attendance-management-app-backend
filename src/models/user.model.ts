@@ -1,6 +1,6 @@
-import { Schema, model } from "mongoose";
 import bcrypt from "bcryptjs";
-import { Document } from "mongoose";
+import crypto from "crypto";
+import { Document, Schema, model } from "mongoose";
 
 interface AdminResponse {
   _id: string;
@@ -20,6 +20,9 @@ export interface IUser extends Document {
   hasPendingInvitation: boolean;
   timeTable?: any;
   matchPassword(enteredPassword: string): Promise<boolean>;
+  generateResetToken(): Promise<string>;
+  resetPasswordToken: string;
+  resetPasswordExpires: Date;
 }
 
 const userSchema = new Schema<IUser>(
@@ -36,7 +39,6 @@ const userSchema = new Schema<IUser>(
     phone: { type: String, required: true },
     gender: {
       type: String,
-      enum: ["man", "woman", "others", "prefer_not_to_say"],
       required: true,
     },
     role: {
@@ -48,11 +50,11 @@ const userSchema = new Schema<IUser>(
     timeTable: { type: Schema.Types.ObjectId, ref: "TimeTable" },
     isActive: { type: Boolean, default: false },
     hasPendingInvitation: { type: Boolean, default: true },
-    // groups: [{ type: Schema.Types.ObjectId, ref: "Group" }],
+    resetPasswordToken: { type: String },
+    resetPasswordExpires: { type: Date },
   },
   { timestamps: true }
 );
-
 userSchema.methods.matchPassword = async function (
   enteredPassword: string
 ): Promise<boolean> {
@@ -66,6 +68,25 @@ userSchema.methods.matchPassword = async function (
       return resolve(success);
     });
   });
+};
+
+userSchema.methods.generateResetToken = function (): string {
+  const resetToken = crypto.randomBytes(20).toString("hex");
+  this.resetPasswordToken = crypto
+    .createHash("sha256")
+    .update(resetToken)
+    .digest("hex");
+  this.resetPasswordExpires = Date.now() + 3600000; // Token expires in 1 hour
+  return resetToken;
+};
+
+userSchema.methods.resetPassword = async function (
+  newPassword: string
+): Promise<void> {
+  const salt = await bcrypt.genSalt(10);
+  this.password = await bcrypt.hash(newPassword, salt);
+  this.resetPasswordToken = undefined;
+  this.resetPasswordExpires = undefined;
 };
 
 userSchema.methods.toJSON = function () {
