@@ -1,11 +1,12 @@
 import { Router } from "express";
-import { admin, protect } from "../middlewares/auth.middleware";
-import { upload } from "../middlewares/multer.middleware";
 import {
-  uploadTimeTable,
+  assignCoverTeacher,
   getAllTimeTables,
   getTeacherTimeTable,
+  uploadTimeTable,
 } from "../controllers/timetable.controller";
+import { admin, protect } from "../middlewares/auth.middleware";
+import { upload } from "../middlewares/multer.middleware";
 
 const router = Router();
 
@@ -20,5 +21,7 @@ router
     upload.fields([{ name: "timetable", maxCount: 1 }]),
     uploadTimeTable
   );
+
+router.route("/coverteacher").post(protect, admin, assignCoverTeacher);
 
 export default router;
