@@ -1,5 +1,5 @@
 import { NextFunction, Request, Response } from "express";
-import { CastError, Error } from "mongoose";
+import { Error } from "mongoose";
 
 // class APIError extends Error {
 //   statusCode: number;
@@ -56,4 +56,4 @@ const errorHandler = (
   });
 };
 
-export { notFound, errorHandler };
+export { errorHandler, notFound };
