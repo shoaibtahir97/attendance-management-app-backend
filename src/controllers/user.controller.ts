@@ -6,7 +6,7 @@ import { asyncHandler } from "../utils/asyncHandler";
 import compile from "../utils/comileHandleBars";
 import generateToken from "../utils/generateToken";
 
-const { MAIL_HOST, MAIL_PASSWORD, MAIL_USERNAME } = process.env;
+const { MAIL_HOST, MAIL_PASSWORD, MAIL_USERNAME, FRONTEND_URL } = process.env;
 
 // @desc   Auth User and get token
 // @route  POST api/v1/users/login
@@ -122,8 +122,7 @@ const requestPasswordReset = asyncHandler(
     const resetToken = user.generateResetToken();
     await user.save();
 
-    // https://sclondon.org.uk
-    const resetUrl = `http://localhost:3000/portal/#/resetpassword?email=${email}&resetToken=${resetToken}`;
+    const resetUrl = `${FRONTEND_URL}/resetpassword?email=${email}&resetToken=${resetToken}`;
 
     const transporter = nodemailer.createTransport({
       host: MAIL_HOST,
