@@ -120,7 +120,6 @@ const requestPasswordReset = asyncHandler(
     }
 
     const resetToken = user.generateResetToken();
-    console.log("resetToken", resetToken);
     await user.save();
 
     // https://sclondon.org.uk
@@ -169,13 +168,11 @@ const requestPasswordReset = asyncHandler(
 // @access Public
 const resetPassword = asyncHandler(async (req, res, next): Promise<any> => {
   const { resetToken, email, password } = req.body;
-  console.log("resetToken", resetToken);
   const hashedToken = crypto
     .createHash("sha256")
     .update(resetToken)
     .digest("hex");
 
-  console.log("hashedToken", hashedToken);
   const user = await User.findOne({
     resetPasswordToken: hashedToken,
     resetPasswordExpires: { $gt: new Date() },
