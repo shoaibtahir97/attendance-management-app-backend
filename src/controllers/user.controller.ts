@@ -1,8 +1,9 @@
+import crypto from "crypto";
 import nodemailer from "nodemailer";
-import { Subject } from "../models/subject.model";
 import { User } from "../models/user.model";
 import { APIResponse } from "../utils/APIResponse";
 import { asyncHandler } from "../utils/asyncHandler";
+import compile from "../utils/comileHandleBars";
 import generateToken from "../utils/generateToken";
 
 const { MAIL_HOST, MAIL_PASSWORD, MAIL_USERNAME } = process.env;
@@ -23,20 +24,9 @@ const authUser = asyncHandler(async (req, res, next): Promise<any> => {
   if (user && (await user.matchPassword(password))) {
     const userJSON = user.toJSON();
 
-    let subjects = await Subject.find({}, { _id: 1, name: 1 });
-
-    const subjectIds = userJSON.subjects?.map((subjectId) =>
-      subjectId.toString()
-    );
-
-    if (userJSON.role === "teacher") {
-      subjects = subjects.filter((subject) =>
-        subjectIds?.includes(subject._id.toString())
-      );
-    }
     generateToken(res, userJSON._id as string);
 
-    return res.json(new APIResponse(200, { ...userJSON, subjects }));
+    return res.json(new APIResponse(200, { ...userJSON }));
   } else {
     res.status(401);
     throw new Error("Invalid email or password");
@@ -116,8 +106,9 @@ const logoutUser = asyncHandler(async (req, res, next): Promise<any> => {
   return res.json(new APIResponse(200, "Logged out successfully"));
 });
 
-// @desc Reset Password
-
+// @desc Request Reset Password
+// @route POST api/v1/users/request-password-reset
+// @access Public
 const requestPasswordReset = asyncHandler(
   async (req, res, next): Promise<any> => {
     const { email } = req.body;
@@ -129,8 +120,12 @@ const requestPasswordReset = asyncHandler(
     }
 
     const resetToken = user.generateResetToken();
+    console.log("resetToken", resetToken);
     await user.save();
-    const resetUrl = `https://sclondon.org.uk/portal/${resetToken}`;
+
+    // https://sclondon.org.uk
+    const resetUrl = `http://localhost:3000/portal/#/resetpassword?email=${email}&resetToken=${resetToken}`;
+
     const transporter = nodemailer.createTransport({
       host: MAIL_HOST,
       port: 465,
@@ -141,12 +136,20 @@ const requestPasswordReset = asyncHandler(
       },
     });
 
+    const emailData = {
+      resetUrl,
+      user: `${user.firstName} ${user.lastName}`,
+      imageUrl:
+        "https://sclondon.org.uk/demo/static/media/logo-transparent.1cf57aac88c0a22d1762.png",
+    };
+
+    const emailContent = await compile("resetPassword", emailData);
+
     const mailOptions = {
       from: MAIL_USERNAME,
       to: email,
       subject: "Password Reset Request",
-      // html: body,
-      text: `You requested a password reset. Click the following link to reset your password: ${resetUrl}`,
+      html: emailContent,
       tls: {
         rejectUnauthorized: false,
       },
@@ -160,6 +163,34 @@ const requestPasswordReset = asyncHandler(
     });
   }
 );
+
+// @desc Reset Password
+// @route POST api/v1/users/reset-password
+// @access Public
+const resetPassword = asyncHandler(async (req, res, next): Promise<any> => {
+  const { resetToken, email, password } = req.body;
+  console.log("resetToken", resetToken);
+  const hashedToken = crypto
+    .createHash("sha256")
+    .update(resetToken)
+    .digest("hex");
+
+  console.log("hashedToken", hashedToken);
+  const user = await User.findOne({
+    resetPasswordToken: hashedToken,
+    resetPasswordExpires: { $gt: new Date() },
+  });
+
+  if (!user) {
+    res.status(400);
+    throw new Error("Token is invalid or has expired");
+  }
+
+  await user.resetPassword(password);
+  await user.save();
+
+  res.json(new APIResponse(200, null, "Password reset successfully"));
+});
 
 // @desc   Get User Profile
 // @route  GET api/v1/users/profile
@@ -348,103 +379,6 @@ const sendInviteLink = asyncHandler(async (req, res, next): Promise<any> => {
   return res.json(new APIResponse(200, null, "Email sent  successfully"));
 });
 
-// const registerBulkStudents = asyncHandler(
-//   async (req, res, next): Promise<any> => {
-//     const files = req.files as { [fieldname: string]: Express.Multer.File[] };
-//     const file = files?.registerBulkUsers?.[0]?.path;
-
-//     if (!file) {
-//       res.status(400);
-//       throw new Error("File not found");
-//     }
-//     // Read the file from the disk using fs
-
-//     const workbook = xlsx.readFile(file);
-//     const sheetName = workbook?.SheetNames[0];
-//     const sheet = workbook.Sheets[sheetName!];
-//     const userData: any = xlsx.utils.sheet_to_json(sheet!);
-
-//     for (const user of userData) {
-//       const existingUser = await User.findOne({
-//         $or: [
-//           { studentId: student["Student ID "] },
-//           { phone: student["Phone "], email: student["Email "] },
-//         ],
-//       });
-//       // Get Group Id
-//       const group = await Group.findOne({ name: student["Group "] }).exec();
-//       let groupId = group ? group?._id : null;
-//       if (!group) {
-//         const newGroup = await Group.create({
-//           name: student["Group "],
-//         });
-//         groupId = newGroup?._id;
-//       }
-//       //  Get Course Id
-//       const course = await Course.findOne({
-//         name: student["Course Name "],
-//       }).exec();
-//       let courseId = course ? course?._id : null;
-//       if (!course) {
-//         const newCourse = await Course.create({
-//           name: student["Course Name "],
-//         });
-//         courseId = newCourse?._id;
-//       }
-
-//       let dobDate = parseExcelDate(student["DOB "]);
-
-//       if (existingStudent) {
-//         // Update the existing student record with the fields from the Excel data
-//         (existingStudent.studentId = student["Student ID "]),
-//           (existingStudent.firstName = student["First name "]),
-//           (existingStudent.lastName = student["Last name "]),
-//           (existingStudent.DOB = dobDate ? dobDate : new Date("1970-01-01")),
-//           (existingStudent.phone = student["Phone "]),
-//           (existingStudent.email = student["Email "]),
-//           (existingStudent.group = groupId!),
-//           (existingStudent.courseName = courseId!),
-//           (existingStudent.year =
-//             student["Year "] === "First year "
-//               ? 1
-//               : student["Year "] === "Second year "
-//                 ? 2
-//                 : student["Year "] === "Third year "
-//                   ? 3
-//                   : 0),
-//           // Update other fields as needed
-
-//           await existingStudent.save();
-//       } else {
-//         // student["DOB "]
-//         const newStudent = new Student({
-//           studentId: student["Student ID "],
-//           firstName: student["First name "],
-//           lastName: student["Last name "],
-//           DOB: dobDate ? dobDate : new Date("1970-01-01"),
-//           phone: student["Phone "],
-//           email: student["Email "],
-//           group: groupId,
-//           courseName: courseId,
-//           year:
-//             student["Year "] === "Foundation year "
-//               ? 0
-//               : student["Year "] === "First year "
-//                 ? 1
-//                 : student["Year "] === "Second year "
-//                   ? 2
-//                   : student["Year "] === "Third year "
-//                     ? 3
-//                     : null,
-//         });
-//         newStudent.save();
-//       }
-//     }
-//     fs.unlinkSync(file);
-//     res.json(new APIResponse(201, null, "File uploaded successfully"));
-//   }
-// );
-
 export {
   authUser,
   deleteUser,
@@ -455,6 +389,7 @@ export {
   logoutUser,
   registerUser,
   requestPasswordReset,
+  resetPassword,
   sendInviteLink,
   updateUserById,
   updateUserProfile,

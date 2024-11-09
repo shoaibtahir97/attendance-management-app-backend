@@ -18,11 +18,11 @@ export interface IUser extends Document {
   subjects?: string[] | AdminResponse[];
   isActive: boolean;
   hasPendingInvitation: boolean;
-  timeTable?: any;
+  resetPasswordToken: string | undefined;
+  resetPasswordExpires: Date | undefined;
   matchPassword(enteredPassword: string): Promise<boolean>;
   generateResetToken(): Promise<string>;
-  resetPasswordToken: string;
-  resetPasswordExpires: Date;
+  resetPassword(newPassword: string): Promise<void>;
 }
 
 const userSchema = new Schema<IUser>(
@@ -47,7 +47,6 @@ const userSchema = new Schema<IUser>(
       required: true,
     },
     subjects: [{ type: Schema.Types.ObjectId, ref: "Subject" }],
-    timeTable: { type: Schema.Types.ObjectId, ref: "TimeTable" },
     isActive: { type: Boolean, default: false },
     hasPendingInvitation: { type: Boolean, default: true },
     resetPasswordToken: { type: String },
@@ -55,6 +54,7 @@ const userSchema = new Schema<IUser>(
   },
   { timestamps: true }
 );
+
 userSchema.methods.matchPassword = async function (
   enteredPassword: string
 ): Promise<boolean> {
@@ -83,8 +83,7 @@ userSchema.methods.generateResetToken = function (): string {
 userSchema.methods.resetPassword = async function (
   newPassword: string
 ): Promise<void> {
-  const salt = await bcrypt.genSalt(10);
-  this.password = await bcrypt.hash(newPassword, salt);
+  this.password = newPassword;
   this.resetPasswordToken = undefined;
   this.resetPasswordExpires = undefined;
 };
