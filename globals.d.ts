@@ -13,6 +13,7 @@ declare global {
   namespace NodeJS {
     interface ProcessEnv {
       CORS_ORIGIN: string;
+      FRONTEND_URL: string;
       MONGODB_URI: string;
       NODE_ENV: string;
       PORT: number;

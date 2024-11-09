@@ -1,26 +1,14 @@
-import { Attendance } from "../models/attendance.model";
-import { APIResponse } from "../utils/APIResponse";
-import { asyncHandler } from "../utils/asyncHandler";
-import puppeteer from "puppeteer";
+import dayjs from "dayjs";
+import fs from "fs-extra";
 import hbs from "handlebars";
 import path from "path";
-import fs from "fs-extra";
-import { report } from "process";
-import { Student } from "../models/student.model";
+import puppeteer from "puppeteer";
+import { Attendance } from "../models/attendance.model";
 import { Course } from "../models/course.model";
-import dayjs from "dayjs";
-
-const compile = async (templateName: string, data: any) => {
-  const filePath = path.join(
-    process.cwd(),
-    "src",
-    "templates",
-    `${templateName}.hbs`
-  );
-  const html = await fs.readFile(filePath, "utf8");
-
-  return hbs.compile(html)(data);
-};
+import { Student } from "../models/student.model";
+import { APIResponse } from "../utils/APIResponse";
+import { asyncHandler } from "../utils/asyncHandler";
+import compile from "../utils/comileHandleBars";
 
 hbs.registerHelper("dateFormat", (value, format) =>
   dayjs(value).format(format)
@@ -550,9 +538,9 @@ const downloadGroupAttendanceReportPdf = asyncHandler(
 );
 
 export {
-  getAttendanceReport,
   downloadGroupAttendanceReportPdf,
+  downloadStudentAttendanceReportPdf,
+  getAttendanceReport,
   getGroupAttendanceReport,
   getStudentAttendanceReport,
-  downloadStudentAttendanceReportPdf,
 };

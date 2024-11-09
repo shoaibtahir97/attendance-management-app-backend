@@ -9,6 +9,7 @@ import {
   logoutUser,
   registerUser,
   requestPasswordReset,
+  resetPassword,
   updateUserById,
   updateUserProfile,
 } from "../controllers/user.controller";
@@ -39,5 +40,6 @@ router
   .delete(protect, admin, deleteUser);
 
 router.route("/request-password-reset").post(requestPasswordReset);
+router.route("/reset-password").post(resetPassword);
 
 export default router;

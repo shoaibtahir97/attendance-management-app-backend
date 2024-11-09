@@ -10,7 +10,7 @@ const keepAlive = () => {
     () => {
       https.get("https://attendance-management-app-backend-3kdw.onrender.com");
     },
-    5 * 60 * 1000 //15 minutes interval
+    5 * 60 * 1000 //5 minutes interval
   );
 };
 
