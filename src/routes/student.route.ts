@@ -6,7 +6,7 @@ import {
   getStudentsList,
   registerBulkStudents,
   registerStudent,
-  // toggleStudentStatus,
+  toggleStudentStatus,
   updateStudent,
 } from "../controllers/student.controller.js";
 import { admin, protect } from "../middlewares/auth.middleware.js";
@@ -34,6 +34,7 @@ router
 router
   .route("/:id")
   .get(protect, getStudentById)
-  .put(protect, admin, updateStudent);
+  .put(protect, admin, updateStudent)
+  .patch(protect, admin, toggleStudentStatus);
 
 export default router;

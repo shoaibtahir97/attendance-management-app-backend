@@ -325,7 +325,7 @@ const registerBulkStudents = asyncHandler(
 );
 
 // @desc Get Student List
-// @route GET api/v1/student/list
+// @route GET api/v1/students/list
 // @access Private/Admin
 const getStudentsList = asyncHandler(async (req, res, next) => {
   const { filter } = req.query;
@@ -349,6 +349,9 @@ const getStudentsList = asyncHandler(async (req, res, next) => {
   }
 });
 
+// @desc Delete Students
+// @route DELETE api/v1/students
+// @access Private/Admin
 const deleteStudent = asyncHandler(async (req, res, next) => {
   const studentIds = req.body.studentIds;
 
