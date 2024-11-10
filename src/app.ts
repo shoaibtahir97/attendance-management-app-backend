@@ -1,6 +1,6 @@
-import express from "express";
-import cors from "cors";
 import cookieParser from "cookie-parser";
+import cors from "cors";
+import express from "express";
 
 const app = express();
 const limit = "16kb";
@@ -18,32 +18,32 @@ app.use(express.static("public"));
 app.use(cookieParser());
 
 // Routes Import
-import studentRouter from "./routes/student.route";
-import userRouter from "./routes/user.route";
-import attendanceRouter from "./routes/attendance.route";
-import groupRouter from "./routes/group.route";
-import subjectRouter from "./routes/subject.route";
-import courseRouter from "./routes/course.route";
-import timetableRouter from "./routes/timetable.route";
-import mailRouter from "./routes/mail.route";
-import reportRouter from "./routes/reports.route";
 import admissionRouter from "./routes/admission.route";
+import attendanceRouter from "./routes/attendance.route";
+import courseRouter from "./routes/course.route";
 import dashboardRouter from "./routes/dashboard.route";
+import groupRouter from "./routes/group.route";
+import mailRouter from "./routes/mail.route";
 import noticeRouter from "./routes/notice.route";
+import reportRouter from "./routes/reports.route";
+import studentRouter from "./routes/student.route";
+import subjectRouter from "./routes/subject.route";
+import timetableRouter from "./routes/timetable.route";
+import userRouter from "./routes/user.route";
 import { errorHandler, notFound } from "./utils/APIError";
 
-app.use("/api/v1/users", userRouter);
-app.use("/api/v1/courses", courseRouter);
-app.use("/api/v1/students", studentRouter);
+app.use("/api/v1/admissions", admissionRouter);
 app.use("/api/v1/attendance", attendanceRouter);
+app.use("/api/v1/courses", courseRouter);
+app.use("/api/v1/dashboard", dashboardRouter);
 app.use("/api/v1/groups", groupRouter);
+app.use("/api/v1/mail", mailRouter);
+app.use("/api/v1/notice", noticeRouter);
+app.use("/api/v1/reports", reportRouter);
+app.use("/api/v1/students", studentRouter);
 app.use("/api/v1/subjects", subjectRouter);
 app.use("/api/v1/timetable", timetableRouter);
-app.use("/api/v1/mail", mailRouter);
-app.use("/api/v1/reports", reportRouter);
-app.use("/api/v1/admissions", admissionRouter);
-app.use("/api/v1/dashboard", dashboardRouter);
-app.use("/api/v1/notice", noticeRouter);
+app.use("/api/v1/users", userRouter);
 
 app.use(notFound);
 app.use(errorHandler);
