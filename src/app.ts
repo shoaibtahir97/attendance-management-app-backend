@@ -30,6 +30,7 @@ import studentRouter from "./routes/student.route";
 import subjectRouter from "./routes/subject.route";
 import timetableRouter from "./routes/timetable.route";
 import userRouter from "./routes/user.route";
+import warningLetterRouter from "./routes/warningLetter.route";
 import { errorHandler, notFound } from "./utils/APIError";
 
 app.use("/api/v1/admissions", admissionRouter);
@@ -44,6 +45,7 @@ app.use("/api/v1/students", studentRouter);
 app.use("/api/v1/subjects", subjectRouter);
 app.use("/api/v1/timetable", timetableRouter);
 app.use("/api/v1/users", userRouter);
+app.use("/api/v1/warningLetter", warningLetterRouter);
 
 app.use(notFound);
 app.use(errorHandler);
