@@ -71,7 +71,18 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
 // @route  GET /api/v1/students/:id
 // @access Private
 const getStudentById = asyncHandler(async (req, res, next): Promise<any> => {
-  const student = await Student.findById(req.params.id);
+  const student = await Student.findById(req.params.id)
+    .populate({
+      path: "courseName",
+      model: "Course",
+      select: "name cohortStartDate",
+    })
+    .populate({ path: "group", model: "Group", select: "name" })
+    .populate({
+      path: "numOfWarningLettersIssued",
+      model: "WarningLetter",
+      select: "type createdAt",
+    });
   if (student) {
     return res.json(new APIResponse(200, student));
   } else {

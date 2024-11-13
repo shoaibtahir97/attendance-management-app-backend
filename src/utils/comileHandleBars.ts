@@ -2,7 +2,7 @@ import fs from "fs-extra";
 import hbs from "handlebars";
 import path from "path";
 
-const compile = async (templateName: string, data: any) => {
+const compile = async (templateName: string, data?: any) => {
   const filePath = path.join(
     process.cwd(),
     "src",
