@@ -141,7 +141,10 @@ const requestPasswordReset = asyncHandler(
         "https://sclondon.org.uk/demo/static/media/logo-transparent.1cf57aac88c0a22d1762.png",
     };
 
-    const emailContent = await compile("resetPassword", emailData);
+    const emailContent = await compile({
+      templateName: "resetPassword",
+      data: emailData,
+    });
 
     const mailOptions = {
       from: MAIL_USERNAME,

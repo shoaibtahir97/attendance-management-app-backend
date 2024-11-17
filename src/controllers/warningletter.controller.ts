@@ -60,7 +60,9 @@ const issueWarningLetter = asyncHandler(
         },
       });
 
-      const emailContent = await compile(`${type}WarningLetter`);
+      const emailContent = await compile({
+        templateName: `${type}WarningLetter`,
+      });
 
       const mailOptions = {
         from: MAIL_USERNAME,
