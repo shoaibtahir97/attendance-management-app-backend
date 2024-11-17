@@ -173,7 +173,10 @@ const downloadStudentAttendanceReportPdf = asyncHandler(
       args: ["--no-sandbox", "--disable-setuid-sandbox"],
     });
     const page = await browser.newPage();
-    const content = await compile("attendance-report-group", data);
+    const content = await compile({
+      templateName: "attendance-report-group",
+      data,
+    });
     await page.setContent(content, { waitUntil: "networkidle2" });
     await page.emulateMediaType("screen");
     const pdfPath = path.join(
@@ -491,10 +494,6 @@ const downloadGroupAttendanceReportPdf = asyncHandler(
       subjectName,
       groupName,
       teacherName,
-      // attendanceChartData: reportData.map(
-      //   (student) => student.attendancePercentage
-      // ),
-      // studentNames: reportData.map((item: any) => item.name),
       imageUrl:
         "https://sclondon.org.uk/demo/static/media/logo-transparent.1cf57aac88c0a22d1762.png",
     };
@@ -502,11 +501,13 @@ const downloadGroupAttendanceReportPdf = asyncHandler(
     const browser = await puppeteer.launch({
       headless: true,
       args: ["--no-sandbox", "--disable-setuid-sandbox"],
-
-      // executablePath: "../../usr/bin/google-chrome-stable",
     });
+
     const page = await browser.newPage();
-    const content = await compile("attendance-report-group", data);
+    const content = await compile({
+      templateName: "attendance-report-group",
+      data,
+    });
     await page.setContent(content, { waitUntil: "networkidle2" });
     await page.emulateMediaType("screen");
     const pdfFolder = path.join(__dirname, "../../public/temp");
