@@ -9,6 +9,7 @@ const getAttendanceReport = asyncHandler(
       ...(groupId && {
         groupId: new mongoose.Types.ObjectId(groupId as string),
       }),
+      (courseId: new mongoose.Types.ObjectId(course))
     };
   }
 );
