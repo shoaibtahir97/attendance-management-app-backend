@@ -5,6 +5,7 @@ import {
   getGroupAttendanceReport,
   getStudentAttendanceReport,
 } from "../controllers/reports.controller";
+import { getAllAttendanceReport } from "../controllers/reports/attendanceReport.controller";
 import {
   downloadWarningLetterReportPdf,
   getWarningLetterReport,
@@ -12,6 +13,8 @@ import {
 import { protect } from "../middlewares/auth.middleware";
 
 const router = Router();
+
+router.route("/attendancereport").get(protect, getAllAttendanceReport);
 
 router.route("/attendance/group").get(protect, getGroupAttendanceReport);
 

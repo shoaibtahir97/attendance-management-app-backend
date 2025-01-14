@@ -32,7 +32,7 @@ const getWarningLetterReport = asyncHandler(
 
     const groupedData = warningLetters.reduce((acc: any[], curr) => {
       const studentId = curr.student._id;
-      let studentGroup = acc.find((item) => item.student._id === studentId);
+      let studentGroup = acc.find((item) => item?.student?._id === studentId);
       if (!studentGroup) {
         studentGroup = {
           student: curr.student,

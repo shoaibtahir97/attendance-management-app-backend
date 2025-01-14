@@ -15,6 +15,7 @@ import { convertExcelTime } from "../utils/formatDateTime";
 const uploadTimeTable = asyncHandler(async (req, res, next): Promise<any> => {
   const files = req.files as { [fieldname: string]: Express.Multer.File[] };
   const file: string = files?.timetable?.[0]?.path!;
+
   const workbook = xlsx.readFile(file);
   const sheetName = workbook?.SheetNames[0];
   const sheet = workbook.Sheets[sheetName!];
@@ -24,10 +25,19 @@ const uploadTimeTable = asyncHandler(async (req, res, next): Promise<any> => {
   for (const row of worksheet) {
     const { group, dayOfWeek, subject, teacher, startTime, endTime, room } =
       row;
+
+    if (
+      [group, dayOfWeek, subject, teacher, startTime, endTime, room].some(
+        (item) => item.trim() === ""
+      )
+    ) {
+      res.status(400);
+      throw new Error("All fields must be filled");
+    }
     const [teacherFirstName, teacherLastName] = teacher.split(" ");
     try {
       const [subjectResult, groupResult, teacherResult] = await Promise.all([
-        await Subject.findOne({ name: subject }, { _id: 1 }).exec(),
+        await Subject.findOne({ code: subject }, { _id: 1 }).exec(),
         await Group.findOne({ name: group }, { _id: 1 }).exec(),
         await User.findOne(
           {
@@ -44,7 +54,7 @@ const uploadTimeTable = asyncHandler(async (req, res, next): Promise<any> => {
       const subjectId = subjectResult?._id;
       const groupId = groupResult?._id;
       const teacherId = teacherResult?._id;
-      console.log(teacherResult, subject, dayOfWeek);
+
       const newEntry = {
         dayOfWeek,
         subject: subjectId,
@@ -207,6 +217,7 @@ const getAllTimeTables = asyncHandler(async (req, res, next): Promise<any> => {
         },
       },
     ]);
+
     res.json(new APIResponse(200, timeTables));
   } else {
     const timeTables = await TimeTable.find({})
