@@ -228,7 +228,7 @@ const registerBulkStudents = asyncHandler(
     const sheetName = workbook?.SheetNames[0];
     const sheet = workbook.Sheets[sheetName!];
     const studentData: any = xlsx.utils.sheet_to_json(sheet!);
-    console.log({ studentData });
+
     const bulkOperations = [];
     for (const student of studentData) {
       const existingStudent = await Student.findOne({
