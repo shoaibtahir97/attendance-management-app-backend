@@ -25,16 +25,15 @@ const uploadTimeTable = asyncHandler(async (req, res, next): Promise<any> => {
   for (const row of worksheet) {
     const { group, dayOfWeek, subject, teacher, startTime, endTime, room } =
       row;
-
-    if (
-      [group, dayOfWeek, subject, teacher, startTime, endTime, room].some(
-        (item) => item.trim() === ""
-      )
-    ) {
-      res.status(400);
-      throw new Error("All fields must be filled");
-    }
-    const [teacherFirstName, teacherLastName] = teacher.split(" ");
+    // if (
+    //   [group, dayOfWeek, subject, teacher, startTime, endTime, room].some(
+    //     (item: string) => item?.trim() === ""
+    //   )
+    // ) {
+    //   res.status(400);
+    //   throw new Error("All fields must be filled");
+    // }
+    // const [teacherFirstName, teacherLastName] = teacher.split(" ");
     try {
       const [subjectResult, groupResult, teacherResult] = await Promise.all([
         await Subject.findOne({ code: subject }, { _id: 1 }).exec(),
@@ -42,15 +41,22 @@ const uploadTimeTable = asyncHandler(async (req, res, next): Promise<any> => {
         await User.findOne(
           {
             $or: [
+              { firstName: { $regex: new RegExp(`^${teacher}$`, "i") } },
+              { lastName: { $regex: new RegExp(`^${teacher}$`, "i") } },
               {
-                firstName: teacherFirstName,
-                lastName: teacherLastName,
+                $expr: {
+                  $regexMatch: {
+                    input: { $concat: ["$firstName", " ", "$lastName"] },
+                    regex: new RegExp(`^${teacher}$`, "i"),
+                  },
+                },
               },
             ],
           },
           { _id: 1 }
         ).exec(),
       ]);
+
       const subjectId = subjectResult?._id;
       const groupId = groupResult?._id;
       const teacherId = teacherResult?._id;
@@ -63,7 +69,7 @@ const uploadTimeTable = asyncHandler(async (req, res, next): Promise<any> => {
         endTime: convertExcelTime(endTime),
         room,
       };
-
+      console.log(newEntry);
       bulkOperations.push({
         updateOne: {
           filter: { group: groupId },
@@ -75,6 +81,7 @@ const uploadTimeTable = asyncHandler(async (req, res, next): Promise<any> => {
       console.log("Error processing row:", error.message);
     }
   }
+
   if (bulkOperations.length > 0) {
     await TimeTable.deleteMany();
     await TimeTable.bulkWrite(bulkOperations);
