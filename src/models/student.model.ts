@@ -46,6 +46,7 @@ const studentSchema = new Schema(
         ref: "WarningLetter",
       },
     ],
+    notes: [{ type: Schema.Types.ObjectId, ref: "Note" }],
     isActive: { type: Boolean, default: true },
   },
   { timestamps: true }
