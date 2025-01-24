@@ -82,7 +82,18 @@ const getStudentById = asyncHandler(async (req, res, next): Promise<any> => {
       path: "numOfWarningLettersIssued",
       model: "WarningLetter",
       select: "type createdAt",
+    })
+    .populate({
+      path: "notes",
+      model: "Note",
+      select: "note createdBy updatedAt ",
+      populate: {
+        path: "createdBy",
+        model: "User",
+        select: "firstName lastName -_id",
+      },
     });
+
   if (student) {
     return res.json(new APIResponse(200, student));
   } else {

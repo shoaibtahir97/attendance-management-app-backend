@@ -1,6 +1,13 @@
-import { model, Schema } from "mongoose";
+import { Document, model, Schema, Types } from "mongoose";
+import { IUser } from "./user.model";
 
-const noteSchema = new Schema(
+interface INote extends Document {
+  note: string;
+  createdBy: Types.ObjectId | IUser;
+  createdAt: Date;
+}
+
+const noteSchema = new Schema<INote>(
   {
     note: { type: String, required: true },
     createdBy: { type: Schema.Types.ObjectId, ref: "User", required: true },
@@ -8,4 +15,4 @@ const noteSchema = new Schema(
   { timestamps: true }
 );
 
-export const Notes = model("Note", noteSchema);
+export const Note = model("Note", noteSchema);
