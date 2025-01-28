@@ -295,13 +295,13 @@ const registerBulkStudents = asyncHandler(
                 group: group._id,
                 courseName: course._id,
                 year:
-                  student["Year"]?.toLowerCase() === "foundation year"
+                  student["Year"]?.toLowerCase().trim() === "foundation year"
                     ? 0
-                    : student["Year"]?.toLowerCase() === "first year"
+                    : student["Year"]?.toLowerCase().trim() === "first year"
                       ? 1
-                      : student["Year"]?.toLowerCase() === "second year"
+                      : student["Year"]?.toLowerCase().trim() === "second year"
                         ? 2
-                        : student["Year"]?.toLowerCase() === "third year"
+                        : student["Year"]?.toLowerCase().trim() === "third year"
                           ? 3
                           : null,
               },
@@ -323,13 +323,13 @@ const registerBulkStudents = asyncHandler(
               group: group._id,
               courseName: course._id,
               year:
-                student["Year"].toLowerCase() === "foundation year"
+                student["Year"].toLowerCase().trim() === "foundation year"
                   ? 0
-                  : student["Year"].toLowerCase() === "first year"
+                  : student["Year"].toLowerCase().trim() === "first year"
                     ? 1
-                    : student["Year"].toLowerCase() === "second year"
+                    : student["Year"].toLowerCase().trim() === "second year"
                       ? 2
-                      : student["Year"].toLowerCase() === "third year"
+                      : student["Year"].toLowerCase().trim() === "third year"
                         ? 3
                         : null,
             },
