@@ -233,7 +233,6 @@ const registerBulkStudents = asyncHandler(
       res.status(400);
       throw new Error("File not found");
     }
-    // Read the file from the disk using fs
 
     const workbook = xlsx.readFile(file);
     const sheetName = workbook?.SheetNames[0];
@@ -241,18 +240,14 @@ const registerBulkStudents = asyncHandler(
     const studentData: any = xlsx.utils.sheet_to_json(sheet!);
 
     const bulkOperations = [];
-    for (const student of studentData) {
-      const existingStudent = await Student.findOne({
-        $or: [
-          { studentId: student["Student ID"] },
 
-          { email: student["Email"] },
-        ],
-      });
+    for (const student of studentData) {
+      const studentEmail = student["Email"];
+      const studentId = student["Student ID"];
 
       let cohortDate = parseExcelDate(student["Cohort Date"]);
 
-      //  Get or Create Course
+      // Get or Create Course
       const course = await Course.findOneAndUpdate(
         {
           name: student["Course"]?.toLowerCase(),
@@ -267,7 +262,7 @@ const registerBulkStudents = asyncHandler(
         { upsert: true, new: true }
       ).exec();
 
-      // Get  or Create Group
+      // Get or Create Group
       const group = await Group.findOneAndUpdate(
         {
           name: student["Group"],
@@ -278,69 +273,51 @@ const registerBulkStudents = asyncHandler(
 
       let dobDate = parseExcelDate(student["DOB"]);
 
-      if (existingStudent) {
-        bulkOperations.push({
-          updateOne: {
-            filter: { _id: existingStudent._id },
-            update: {
-              $set: {
-                studentId: student["Student ID"],
-                firstName: student["First name"],
-                lastName: student["Last name"],
-                gender: student["Gender"],
-                DOB: dobDate || new Date("1970-01-01"),
-                phone: student["Phone"],
-                email: student["Email"],
-                nationality: student["Nationality"],
-                group: group._id,
-                courseName: course._id,
-                year:
-                  student["Year"]?.toLowerCase().trim() === "foundation year"
-                    ? 0
-                    : student["Year"]?.toLowerCase().trim() === "first year"
-                      ? 1
-                      : student["Year"]?.toLowerCase().trim() === "second year"
-                        ? 2
-                        : student["Year"]?.toLowerCase().trim() === "third year"
-                          ? 3
-                          : null,
-              },
-            },
-          },
-        });
-      } else {
-        bulkOperations.push({
-          insertOne: {
-            document: {
-              studentId: student["Student ID"],
-              firstName: student["First name"],
-              lastName: student["Last name"],
-              gender: student["Gender"],
-              DOB: dobDate || new Date("1970-01-01"),
-              phone: student["Phone"],
-              email: student["Email"],
-              nationality: student["Nationality"],
-              group: group._id,
-              courseName: course._id,
-              year:
-                student["Year"].toLowerCase().trim() === "foundation year"
-                  ? 0
-                  : student["Year"].toLowerCase().trim() === "first year"
-                    ? 1
-                    : student["Year"].toLowerCase().trim() === "second year"
-                      ? 2
-                      : student["Year"].toLowerCase().trim() === "third year"
-                        ? 3
-                        : null,
-            },
-          },
-        });
-      }
+      // Prepare the student data
+      const studentUpdateData = {
+        studentId: studentId,
+        firstName: student["First name"],
+        lastName: student["Last name"],
+        gender: student["Gender"],
+        DOB: dobDate || new Date("1970-01-01"),
+        phone: student["Phone"],
+        email: studentEmail,
+        nationality: student["Nationality"],
+        group: group._id,
+        courseName: course._id,
+        year:
+          student["Year"]?.toLowerCase()?.trim() === "foundation year"
+            ? 0
+            : student["Year"]?.toLowerCase()?.trim() === "first year"
+              ? 1
+              : student["Year"]?.toLowerCase()?.trim() === "second year"
+                ? 2
+                : student["Year"]?.toLowerCase()?.trim() === "third year"
+                  ? 3
+                  : null,
+      };
+
+      bulkOperations.push({
+        updateOne: {
+          filter: { email: studentEmail }, // Use email as the unique identifier
+          update: { $set: studentUpdateData },
+          upsert: true, // Insert if not found
+        },
+      });
     }
 
     if (bulkOperations.length > 0) {
-      await Student.bulkWrite(bulkOperations);
+      try {
+        await Student.bulkWrite(bulkOperations);
+      } catch (error) {
+        console.error("Error during bulk operation:", error);
+        res
+          .status(500)
+          .json(new APIResponse(500, null, "Error processing bulk operations"));
+        return;
+      }
     }
+
     fs.unlinkSync(file);
     res.json(new APIResponse(201, null, "File uploaded successfully"));
   }
