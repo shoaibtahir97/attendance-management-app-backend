@@ -10,8 +10,8 @@ const router = Router();
 
 router
   .route("/")
-  .post(protect, admin, createTemplate)
-  .get(protect, getTemplates);
+  .get(protect, getTemplates)
+  .post(protect, admin, createTemplate);
 
 router.route("/:id").put(protect, admin, updateTemplate);
 
