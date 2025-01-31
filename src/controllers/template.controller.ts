@@ -6,7 +6,7 @@ import { asyncHandler } from "../utils/asyncHandler";
 // @route POST /api/v1/templates
 // @access Private/Admin
 const createTemplate = asyncHandler(async (req, res, next): Promise<any> => {
-  const { name, content, variables } = req.body;
+  const { name, content, variables, isActive } = req.body;
   const { _id } = req.user;
   if ([name, content].some((item) => item === "")) {
     res.status(400);
@@ -23,6 +23,7 @@ const createTemplate = asyncHandler(async (req, res, next): Promise<any> => {
     name,
     content,
     variables,
+    isActive,
     createdBy: _id,
   });
   if (newTemplate) {
@@ -37,7 +38,7 @@ const createTemplate = asyncHandler(async (req, res, next): Promise<any> => {
 // @route PUT /api/v1/templates
 // @access Private/Admin
 const updateTemplate = asyncHandler(async (req, res, next) => {
-  const { name, content, variables } = req.body;
+  const { name, content, variables, isActive } = req.body;
   const { _id } = req.user;
 
   if ([name, content].some((item) => item === "")) {
@@ -50,6 +51,7 @@ const updateTemplate = asyncHandler(async (req, res, next) => {
       name,
       content,
       variables,
+      isActive,
       createdBy: _id,
     },
     { new: true }
@@ -66,25 +68,69 @@ const updateTemplate = asyncHandler(async (req, res, next) => {
 // @route GET /api/v1/templates
 // @access Private
 const getTemplates = asyncHandler(async (req, res, next) => {
-  const { page, rowsPerPage, name } = req.query;
+  const { page, rowsPerPage, name, isActive } = req.query;
   const pageNum = Number(page) - 1 || 0;
   const recordsPerPageNum = Number(rowsPerPage) || 10;
-  const query: any = {};
+  const query: any = {
+    isActive,
+  };
+
   if (name) {
     query.name = { $regex: name, $options: "i" };
   }
 
+  const filteredTemplatesCount = await Template.countDocuments(query);
   const templates = await Template.find(query)
     .limit(recordsPerPageNum)
     .skip(pageNum * recordsPerPageNum)
-    .populate({ path: "createdBy", select: "email", model: "User" });
+    .populate({
+      path: "createdBy",
+      select: "firstName lastName",
+      model: "User",
+    });
 
   if (templates) {
-    res.json(new APIResponse(200, templates));
+    res.json(new APIResponse(200, { templates, filteredTemplatesCount }));
   } else {
     res.status(404);
     throw new Error("No templates found");
   }
 });
 
-export { createTemplate, getTemplates, updateTemplate };
+// @desc   Fetch a single template
+// @route  GET /api/v1/templates/:id
+// @access Private/Admin
+const getTemplateById = asyncHandler(async (req, res, next): Promise<any> => {
+  const template = await Template.findById(req.params.id);
+
+  if (template) {
+    return res.json(new APIResponse(200, template));
+  } else {
+    res.status(404);
+    throw new Error("Resource not found");
+  }
+});
+
+// @desc Delete Template
+// @route DELETE api/v1/templates/:id
+// @access Private/Admin
+const deleteTemplate = asyncHandler(async (req, res, next): Promise<any> => {
+  const templateId = req.params.id;
+
+  const deletedTemplate = await Template.findByIdAndDelete(templateId);
+
+  if (deletedTemplate) {
+    res.json(new APIResponse(200, null, "Template deleted successfully"));
+  } else {
+    res.status(404);
+    throw new Error("Resource not found");
+  }
+});
+
+export {
+  createTemplate,
+  deleteTemplate,
+  getTemplateById,
+  getTemplates,
+  updateTemplate,
+};

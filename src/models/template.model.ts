@@ -4,6 +4,7 @@ interface ITemplate extends Document {
   name: string;
   content: string;
   variables: string[];
+  isActive: boolean;
   createdBy: mongoose.Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
@@ -18,6 +19,10 @@ const templateSchema = new Schema(
     content: {
       type: String,
       required: true,
+    },
+    isActive: {
+      type: Boolean,
+      default: true,
     },
     variables: {
       type: [String],
