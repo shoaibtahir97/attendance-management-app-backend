@@ -41,13 +41,15 @@ const uploadTimeTable = asyncHandler(async (req, res, next): Promise<any> => {
         await User.findOne(
           {
             $or: [
-              { firstName: { $regex: new RegExp(`^${teacher}$`, "i") } },
-              { lastName: { $regex: new RegExp(`^${teacher}$`, "i") } },
+              {
+                firstName: { $regex: new RegExp(`^${teacher?.trim()}$`, "i") },
+              },
+              { lastName: { $regex: new RegExp(`^${teacher?.trim()}$`, "i") } },
               {
                 $expr: {
                   $regexMatch: {
                     input: { $concat: ["$firstName", " ", "$lastName"] },
-                    regex: new RegExp(`^${teacher}$`, "i"),
+                    regex: new RegExp(`^${teacher?.trim()}$`, "i"),
                   },
                 },
               },
