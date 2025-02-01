@@ -10,14 +10,19 @@ interface AttendanceAccumulator {
 }
 
 const getCourseReport = asyncHandler(async (req, res, next) => {
-  const { groupId } = req.query;
-
+  const { group: groupId } = req.query;
   if (!groupId) {
     res.status(400);
     throw new Error("Group is required");
   }
 
-  const students: IStudent[] = await Student.find({ group: groupId }).lean();
+  const students: IStudent[] = await Student.find({ group: groupId })
+    .populate({
+      path: "notes",
+      model: "Note",
+      select: "note",
+    })
+    .lean();
 
   const group = await Group.findById(groupId).lean();
 
@@ -36,16 +41,21 @@ const getCourseReport = asyncHandler(async (req, res, next) => {
     return Math.floor(diffInDays / 7) + 1; // Calculate week number
   }
 
-  const studentAttendance = students.map((student: any) => ({
-    student_id: student._id.toString(),
-    studentId: student.studentId,
-    studentFirstName: student.firstName,
-    studentLastName: student.lastName,
-    weeklyAttendance: Array(12)
-      .fill(0)
-      .map(() => ({ present: 0, total: 0 })),
-    overallAttendance: { present: 0, total: 0 },
-  }));
+  const studentAttendance = students.map((student: IStudent) => {
+    return {
+      student_id: student._id,
+      studentId: student.studentId,
+      studentFirstName: student.firstName,
+      studentLastName: student.lastName,
+      weeklyAttendance: Array(12)
+        .fill(0)
+        .map(() => ({ present: 0, total: 0 })),
+      overallAttendance: { present: 0, total: 0 },
+      comments: student.notes.reduce((acc, note) => {
+        return acc + `${note.note}, `;
+      }, ""),
+    };
+  });
 
   const cohortStartDate = new Date(course?.cohortStartDate!);
 
@@ -83,6 +93,7 @@ const getCourseReport = asyncHandler(async (req, res, next) => {
       (student.overallAttendance.present / student.overallAttendance.total) *
       100
     ).toFixed(2),
+    comments: student.comments,
   }));
 
   // Generate Excel file
@@ -99,11 +110,13 @@ const getCourseReport = asyncHandler(async (req, res, next) => {
       width: 15,
     })),
     { header: "Overall Attendance (%)", key: "overallAttendance", width: 20 },
+    { header: "Comments", key: "comments" },
   ];
 
   // Add rows
   reportData.forEach((data) => {
     worksheet.addRow({
+      studentId: data.studentId,
       studentName: `${data.studentFirstName} ${data.studentLastName}`,
       ...data.weeklyAttendance.reduce<AttendanceAccumulator>(
         (acc, week, index) => {
@@ -113,6 +126,7 @@ const getCourseReport = asyncHandler(async (req, res, next) => {
         {}
       ),
       overallAttendance: data.overallAttendance,
+      comments: data.comments,
     });
   });
 

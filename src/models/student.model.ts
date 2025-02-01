@@ -1,7 +1,9 @@
 import { Document, model, Schema, Types } from "mongoose";
 import { moduleEnum } from "./course.model";
+import { INote } from "./notes.model";
 
 export interface IStudent extends Document {
+  _id: Types.ObjectId;
   firstName: string;
   lastName: string;
   studentId: string;
@@ -14,7 +16,7 @@ export interface IStudent extends Document {
   year: number;
   nationality: string;
   numOfWarningLettersIssued: Types.ObjectId[];
-  notes: Types.ObjectId[];
+  notes: INote[];
   isActive: boolean;
 }
 

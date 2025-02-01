@@ -1,7 +1,7 @@
 import { Document, model, Schema, Types } from "mongoose";
 import { IUser } from "./user.model";
 
-interface INote extends Document {
+export interface INote extends Document {
   note: string;
   createdBy: Types.ObjectId | IUser;
   createdAt: Date;
