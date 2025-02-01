@@ -1,6 +1,21 @@
-import { Schema, model, Types } from "mongoose";
+import { Document, model, Schema, Types } from "mongoose";
 
-const attendanceSchema = new Schema(
+export interface IRecords {
+  studentId: Types.ObjectId;
+  status: string;
+  reason: string;
+}
+export interface IAttendance extends Document {
+  date: Date;
+  group: Types.ObjectId;
+  subject: Types.ObjectId;
+  teacher: Types.ObjectId;
+  startTime: string;
+  endTime: string;
+  records: IRecords[];
+}
+
+const attendanceSchema = new Schema<IAttendance>(
   {
     date: {
       type: Date,

@@ -6,6 +6,7 @@ import {
   getStudentAttendanceReport,
 } from "../controllers/reports.controller";
 import { getAllAttendanceReport } from "../controllers/reports/attendanceReport.controller";
+import { getCourseReport } from "../controllers/reports/courseReport.controller";
 import {
   downloadWarningLetterReportPdf,
   getWarningLetterReport,
@@ -26,6 +27,8 @@ router.route("/attendance/student").get(protect, getStudentAttendanceReport);
 router
   .route("/attendance/student/download")
   .get(protect, downloadStudentAttendanceReportPdf);
+
+router.route("/course").get(protect, getCourseReport);
 
 // Warning Letter Report
 router.route("/warningletter").get(protect, getWarningLetterReport);
