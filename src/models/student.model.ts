@@ -1,7 +1,24 @@
-import { model, Schema } from "mongoose";
+import { Document, model, Schema, Types } from "mongoose";
 import { moduleEnum } from "./course.model";
 
-const studentSchema = new Schema(
+export interface IStudent extends Document {
+  firstName: string;
+  lastName: string;
+  studentId: string;
+  DOB: Date;
+  gender: string;
+  phone: string;
+  email: string;
+  group: Types.ObjectId;
+  courseName: Types.ObjectId;
+  year: number;
+  nationality: string;
+  numOfWarningLettersIssued: Types.ObjectId[];
+  notes: Types.ObjectId[];
+  isActive: boolean;
+}
+
+const studentSchema = new Schema<IStudent>(
   {
     firstName: {
       type: String,
