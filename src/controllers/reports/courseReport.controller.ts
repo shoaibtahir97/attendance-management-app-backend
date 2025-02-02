@@ -162,4 +162,158 @@ const getCourseReport = asyncHandler(async (req, res, next) => {
   res.end();
 });
 
-export { getCourseReport };
+const getCourseWithSubjectReport = asyncHandler(async (req, res, next) => {
+  const { courseId } = req.query;
+  if (!courseId) {
+    res.status(400);
+    throw new Error("Course ID is required");
+  }
+
+  // Fetch the course and all groups associated with it
+  const course = await Course.findById(courseId).lean();
+  if (!course) {
+    res.status(404);
+    throw new Error("Course not found");
+  }
+
+  const groups = await Group.find({ course: courseId }).lean();
+
+  // Create a new workbook
+  const workbook = new ExcelJS.Workbook();
+
+  // Loop through each group and create a sheet
+  for (const [index, group] of groups.entries()) {
+    const groupId = group._id;
+
+    // Fetch students in the group
+    const students: IStudent[] = await Student.find({ group: groupId })
+      .populate({
+        path: "notes",
+        model: "Note",
+        select: "note",
+      })
+      .lean();
+
+    // Fetch attendance records for the group
+    const attendanceRecords: IAttendance[] = await Attendance.find({
+      group: groupId,
+    }).lean();
+
+    // Function to calculate week number
+    function getWeekNumber(date: Date, startDate: Date): number {
+      const start = new Date(startDate).getTime();
+      const currentDate = new Date(date).getTime();
+      const diffInDays = Math.floor(
+        (currentDate - start) / (1000 * 60 * 60 * 24)
+      );
+      return Math.floor(diffInDays / 7) + 1;
+    }
+
+    // Initialize student attendance data
+    const studentAttendance = students.map((student: IStudent) => {
+      return {
+        student_id: student._id,
+        studentId: student.studentId,
+        studentFirstName: student.firstName,
+        studentLastName: student.lastName,
+        weeklyAttendance: Array(12)
+          .fill(0)
+          .map(() => ({ present: 0, total: 0 })),
+        overallAttendance: { present: 0, total: 0 },
+        comments: student.notes.reduce((acc, note) => {
+          return acc + `${note.note}, `;
+        }, ""),
+      };
+    });
+
+    const cohortStartDate = new Date(course.cohortStartDate);
+
+    // Populate attendance data
+    attendanceRecords.forEach((record) => {
+      const weekNumber = getWeekNumber(record.date, cohortStartDate);
+      if (weekNumber < 1 || weekNumber > 12) return;
+
+      record.records.forEach((attendance) => {
+        const student: any = studentAttendance.find(
+          (s) => s.student_id.toString() === attendance.studentId.toString()
+        );
+
+        if (student) {
+          student.weeklyAttendance[weekNumber - 1].total++;
+          student.overallAttendance.total++;
+          if (attendance.status === "present") {
+            student.weeklyAttendance[weekNumber - 1].present++;
+            student.overallAttendance.present++;
+          }
+        }
+      });
+    });
+
+    // Prepare report data for the group
+    const reportData = studentAttendance.map((student) => ({
+      studentId: student.studentId,
+      studentFirstName: student.studentFirstName,
+      studentLastName: student.studentLastName,
+      weeklyAttendance: student.weeklyAttendance.map((week) => ({
+        percentage:
+          week.total > 0
+            ? ((week.present / week.total) * 100).toFixed(2)
+            : "0.00",
+      })),
+      overallAttendance: (
+        (student.overallAttendance.present / student.overallAttendance.total) *
+        100
+      ).toFixed(2),
+      comments: student.comments,
+    }));
+
+    // Add a new worksheet for the group
+    const worksheet = workbook.addWorksheet(`Group ${group.name}-${index}`);
+
+    // Add headers
+    worksheet.columns = [
+      { header: "Student ID", key: "studentId", width: 10 },
+      { header: "Student Name", key: "studentName", width: 20 },
+      ...Array.from({ length: 12 }, (_, i) => ({
+        header: `Week ${i + 1} (%)`,
+        key: `week${i + 1}`,
+        width: 15,
+      })),
+      { header: "Overall Attendance (%)", key: "overallAttendance", width: 20 },
+      { header: "Comments", key: "comments" },
+    ];
+
+    // Add rows
+    reportData.forEach((data) => {
+      worksheet.addRow({
+        studentId: data.studentId,
+        studentName: `${data.studentFirstName} ${data.studentLastName}`,
+        ...data.weeklyAttendance.reduce<AttendanceAccumulator>(
+          (acc, week, index) => {
+            acc[`week${index + 1}`] = Number(week.percentage);
+            return acc;
+          },
+          {}
+        ),
+        overallAttendance: data.overallAttendance,
+        comments: data.comments,
+      });
+    });
+  }
+
+  // Set response headers
+  res.setHeader(
+    "Content-Type",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  );
+  res.setHeader(
+    "Content-Disposition",
+    `attachment; filename=CourseReport_${courseId}.xlsx`
+  );
+
+  // Stream the workbook to the client
+  await workbook.xlsx.write(res);
+  res.end();
+});
+
+export { getCourseReport, getCourseWithSubjectReport };
