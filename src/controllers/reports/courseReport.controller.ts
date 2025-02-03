@@ -162,7 +162,7 @@ const getCourseReport = asyncHandler(async (req, res, next) => {
   res.end();
 });
 
-const getCourseWithSubjectReport = asyncHandler(async (req, res, next) => {
+const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
   const { courseId } = req.query;
   if (!courseId) {
     res.status(400);
@@ -316,4 +316,127 @@ const getCourseWithSubjectReport = asyncHandler(async (req, res, next) => {
   res.end();
 });
 
-export { getCourseReport, getCourseWithSubjectReport };
+const getCourseWithSubjectReport = asyncHandler(async (req, res, next) => {
+  const { course: courseId } = req.query;
+  if (!courseId) {
+    res.status(400);
+    throw new Error("Course ID is required");
+  }
+
+  // Fetch the course and all groups associated with it
+  const course = await Course.findById(courseId).lean();
+  if (!course) {
+    res.status(404);
+    throw new Error("Course not found");
+  }
+
+  const groups = await Group.find({ course: courseId }).lean();
+
+  // Create a new workbook
+  const workbook = new ExcelJS.Workbook();
+
+  // Loop through each group and create a sheet
+  for (const [index, group] of groups.entries()) {
+    const groupId = group._id;
+
+    // Fetch students in the group
+    const students = await Student.find({ group: groupId }).lean();
+
+    // Fetch attendance records for the group
+    const attendanceRecords: IAttendance[] = await Attendance.find({
+      group: groupId,
+    })
+      .populate({ path: "subject", model: "Subject", select: "name code" }) // Populate subject details
+      .lean();
+
+    // Function to calculate week number
+    function getWeekNumber(date: Date, startDate: Date): number {
+      const start = new Date(startDate).getTime();
+      const currentDate = new Date(date).getTime();
+      const diffInDays = Math.floor(
+        (currentDate - start) / (1000 * 60 * 60 * 24)
+      );
+      return Math.floor(diffInDays / 7) + 1;
+    }
+
+    // Initialize subject attendance data
+    const subjectAttendance: Record<string, any> = {};
+
+    attendanceRecords.forEach((record: any) => {
+      const weekNumber = getWeekNumber(
+        record.date,
+        new Date(course.cohortStartDate)
+      );
+      if (weekNumber < 1 || weekNumber > 12) return; // Ignore records outside the 12-week period
+
+      const subjectId = record.subject._id.toString();
+      const subjectName = record.subject.code; // Assuming the subject has a `name` field
+
+      if (!subjectAttendance[subjectId]) {
+        subjectAttendance[subjectId] = {
+          subjectName,
+          weeks: Array(12)
+            .fill(0)
+            .map(() => ({ present: 0, total: 0 })),
+        };
+      }
+
+      record.records.forEach((attendance: any) => {
+        subjectAttendance[subjectId].weeks[weekNumber - 1].total++;
+        if (attendance.status === "present") {
+          subjectAttendance[subjectId].weeks[weekNumber - 1].present++;
+        }
+      });
+    });
+
+    // Add a new worksheet for the group
+    const worksheet = workbook.addWorksheet(`Group ${group.name}-${index}`);
+
+    // Add headers
+    worksheet.columns = [
+      { header: "Subject", key: "subject", width: 20 },
+      ...Array.from({ length: 12 }, (_, i) => ({
+        header: `Week ${i + 1} (%)`,
+        key: `week${i + 1}`,
+        width: 15,
+      })),
+    ];
+
+    // Add rows for each subject
+    Object.values(subjectAttendance).forEach((subject) => {
+      const row: any = {
+        subject: subject.subjectName,
+      };
+
+      subject.weeks.forEach((week: any, index: number) => {
+        row[`week${index + 1}`] =
+          week.total > 0
+            ? ((week.present / week.total) * 100).toFixed(2)
+            : "0.00";
+      });
+
+      worksheet.addRow(row);
+    });
+  }
+
+  // Set response headers
+  res.setHeader(
+    "Content-Type",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  );
+
+  res.setHeader(
+    "Content-Disposition",
+    `attachment; filename=SubjectAttendanceReport_${courseId}.xlsx`
+  );
+
+  // Stream the workbook to the client
+  await workbook.xlsx.write(res);
+  res.end();
+});
+
+export {
+  getCourseReport,
+  getCourseWithGroupsReport,
+  getCourseWithSubjectReport,
+};

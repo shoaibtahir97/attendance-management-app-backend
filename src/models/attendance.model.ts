@@ -1,4 +1,5 @@
 import { Document, model, Schema, Types } from "mongoose";
+import { ISubject } from "./subject.model";
 
 export interface IRecords {
   studentId: Types.ObjectId;
@@ -8,7 +9,7 @@ export interface IRecords {
 export interface IAttendance extends Document {
   date: Date;
   group: Types.ObjectId;
-  subject: Types.ObjectId;
+  subject: Types.ObjectId | ISubject;
   teacher: Types.ObjectId;
   startTime: string;
   endTime: string;
