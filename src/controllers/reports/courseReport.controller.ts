@@ -51,9 +51,12 @@ const getCourseReport = asyncHandler(async (req, res, next) => {
         .fill(0)
         .map(() => ({ present: 0, total: 0 })),
       overallAttendance: { present: 0, total: 0 },
-      comments: student.notes.reduce((acc, note) => {
-        return acc + `${note.note}, `;
-      }, ""),
+      comments:
+        student.notes &&
+        student.notes.length > 0 &&
+        student.notes.reduce((acc, note) => {
+          return acc + `${note.note}, `;
+        }, ""),
     };
   });
 
@@ -220,9 +223,12 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
           .fill(0)
           .map(() => ({ present: 0, total: 0 })),
         overallAttendance: { present: 0, total: 0 },
-        comments: student.notes.reduce((acc, note) => {
-          return acc + `${note.note}, `;
-        }, ""),
+        comments:
+          student.notes &&
+          student.notes.length > 0 &&
+          student.notes.reduce((acc, note) => {
+            return acc + `${note.note}, `;
+          }, ""),
       };
     });
 
@@ -268,7 +274,9 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
     }));
 
     // Add a new worksheet for the group
-    const worksheet = workbook.addWorksheet(`Group ${group.name}-${index}`);
+    const worksheet = workbook.addWorksheet(
+      `Group ${group?.name?.replaceAll("/", "_")}-${index}`
+    );
 
     // Add headers
     worksheet.columns = [
@@ -317,7 +325,7 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
 });
 
 const getCourseWithSubjectReport = asyncHandler(async (req, res, next) => {
-  const { course: courseId } = req.query;
+  const { courseId } = req.query;
   if (!courseId) {
     res.status(400);
     throw new Error("Course ID is required");
@@ -390,7 +398,9 @@ const getCourseWithSubjectReport = asyncHandler(async (req, res, next) => {
     });
 
     // Add a new worksheet for the group
-    const worksheet = workbook.addWorksheet(`Group ${group.name}-${index}`);
+    const worksheet = workbook.addWorksheet(
+      `Group ${group?.name?.replaceAll("/", "_")}-${index}`
+    );
 
     // Add headers
     worksheet.columns = [
