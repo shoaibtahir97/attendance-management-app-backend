@@ -107,7 +107,6 @@ const uploadTimeTable = asyncHandler(async (req, res, next): Promise<any> => {
         endTime: convertExcelTime(endTime),
         room,
       };
-      console.log(newEntry);
       bulkOperations.push({
         updateOne: {
           filter: { group: groupId },
