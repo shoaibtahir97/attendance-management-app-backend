@@ -21,19 +21,55 @@ const uploadTimeTable = asyncHandler(async (req, res, next): Promise<any> => {
   const sheet = workbook.Sheets[sheetName!];
   const worksheet: any = xlsx.utils.sheet_to_json(sheet!);
 
+  const requiredColumns = [
+    "group",
+    "dayOfWeek",
+    "subject",
+    "teacher",
+    "startTime",
+    "endTime",
+    "room",
+  ];
+
+  const firstRow = worksheet[0];
+
+  const missingColumns = requiredColumns.filter(
+    (column) => !(column in firstRow)
+  );
+
+  if (missingColumns.length > 0) {
+    fs.unlinkSync(file);
+    res.status(400);
+    throw new Error(`Missing required columns: ${missingColumns.join(", ")}`);
+  }
+
+  worksheet.forEach((row: any, index: number) => {
+    const { group, dayOfWeek, subject, teacher, startTime, endTime, room } =
+      row;
+    if (
+      [group, dayOfWeek, subject, teacher, startTime, endTime, room].some(
+        (item: string) => item === "" || item === undefined || item === null
+      )
+    ) {
+      fs.unlinkSync(file);
+
+      res.status(400);
+      throw new Error("All fields must be filled");
+    }
+  });
+
   const bulkOperations: any[] = [];
   for (const row of worksheet) {
     const { group, dayOfWeek, subject, teacher, startTime, endTime, room } =
       row;
-    // if (
-    //   [group, dayOfWeek, subject, teacher, startTime, endTime, room].some(
-    //     (item: string) => item?.trim() === ""
-    //   )
-    // ) {
-    //   res.status(400);
-    //   throw new Error("All fields must be filled");
-    // }
-    // const [teacherFirstName, teacherLastName] = teacher.split(" ");
+    if (
+      [group, dayOfWeek, subject, teacher, startTime, endTime, room].some(
+        (item: string) => item === ""
+      )
+    ) {
+      res.status(400);
+      throw new Error("All fields must be filled");
+    }
     try {
       const [subjectResult, groupResult, teacherResult] = await Promise.all([
         await Subject.findOne({ code: subject }, { _id: 1 }).exec(),
