@@ -1,3 +1,4 @@
+import { format } from "date-fns";
 import ExcelJS from "exceljs";
 import { Attendance, IAttendance } from "../../models/attendance.model";
 import { Course } from "../../models/course.model";
@@ -25,7 +26,6 @@ const getCourseReport = asyncHandler(async (req, res, next) => {
     .lean();
 
   const group = await Group.findById(groupId).lean();
-
   const course = await Course.findById(group?.course);
 
   const attendanceRecords: IAttendance[] = await Attendance.find({
@@ -52,11 +52,11 @@ const getCourseReport = asyncHandler(async (req, res, next) => {
         .map(() => ({ present: 0, total: 0 })),
       overallAttendance: { present: 0, total: 0 },
       comments:
-        student.notes &&
-        student.notes.length > 0 &&
-        student.notes.reduce((acc, note) => {
-          return acc + `${note.note}, `;
-        }, ""),
+        student.notes && student.notes.length > 0
+          ? student.notes.reduce((acc, note) => {
+              return acc + `${note.note}, `;
+            }, "")
+          : "",
     };
   });
 
@@ -224,11 +224,11 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
           .map(() => ({ present: 0, total: 0 })),
         overallAttendance: { present: 0, total: 0 },
         comments:
-          student.notes &&
-          student.notes.length > 0 &&
-          student.notes.reduce((acc, note) => {
-            return acc + `${note.note}, `;
-          }, ""),
+          student.notes && student.notes.length > 0
+            ? student.notes.reduce((acc, note) => {
+                return acc + `${note.note}, `;
+              }, "")
+            : "",
       };
     });
 
@@ -280,17 +280,57 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
 
     // Add headers
     worksheet.columns = [
-      { header: "Student ID", key: "studentId", width: 10 },
-      { header: "Student Name", key: "studentName", width: 20 },
+      {
+        header: "Student ID",
+        key: "studentId",
+        width: 10,
+        style: {
+          font: { bold: true },
+        },
+      },
+      {
+        header: "Student Name",
+        key: "studentName",
+        width: 20,
+        style: {
+          font: { bold: true },
+        },
+      },
       ...Array.from({ length: 12 }, (_, i) => ({
         header: `Week ${i + 1} (%)`,
         key: `week${i + 1}`,
         width: 15,
+        style: {
+          font: { bold: true },
+        },
       })),
-      { header: "Overall Attendance (%)", key: "overallAttendance", width: 20 },
-      { header: "Comments", key: "comments" },
+      {
+        header: "Overall Attendance (%)",
+        key: "overallAttendance",
+        width: 20,
+        style: {
+          font: { bold: true },
+        },
+      },
+      {
+        header: "Comments",
+        key: "comments",
+        style: {
+          font: { bold: true },
+        },
+      },
     ];
 
+    const courseRow = worksheet.insertRow(1, [`Course: ${course.name}`]);
+    const groupRow = worksheet.insertRow(2, [`Group: ${group.name}`]);
+    const generatedAtRow = worksheet.insertRow(3, [
+      `Generated At: ${format(new Date(), "d MMMM yyyy, HH:mm")}`,
+    ]);
+    courseRow.eachCell((cell) => (cell.font = { bold: true }));
+    groupRow.eachCell((cell) => (cell.font = { bold: true }));
+    generatedAtRow.eachCell((cell) => (cell.font = { bold: true }));
+
+    worksheet.mergeCells("A1:E1");
     // Add rows
     reportData.forEach((data) => {
       worksheet.addRow({
@@ -324,6 +364,7 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
   res.end();
 });
 
+// @desc Create Excel file with
 const getCourseWithSubjectReport = asyncHandler(async (req, res, next) => {
   const { courseId } = req.query;
   if (!courseId) {
@@ -346,9 +387,6 @@ const getCourseWithSubjectReport = asyncHandler(async (req, res, next) => {
   // Loop through each group and create a sheet
   for (const [index, group] of groups.entries()) {
     const groupId = group._id;
-
-    // Fetch students in the group
-    const students = await Student.find({ group: groupId }).lean();
 
     // Fetch attendance records for the group
     const attendanceRecords: IAttendance[] = await Attendance.find({
@@ -404,13 +442,34 @@ const getCourseWithSubjectReport = asyncHandler(async (req, res, next) => {
 
     // Add headers
     worksheet.columns = [
-      { header: "Subject", key: "subject", width: 20 },
+      {
+        header: "Subject",
+        key: "subject",
+        width: 20,
+        style: {
+          font: { bold: true },
+        },
+      },
       ...Array.from({ length: 12 }, (_, i) => ({
         header: `Week ${i + 1} (%)`,
         key: `week${i + 1}`,
         width: 15,
+        style: {
+          font: { bold: true },
+        },
       })),
     ];
+
+    const courseRow = worksheet.insertRow(1, [`Course: ${course.name}`]);
+    const groupRow = worksheet.insertRow(2, [`Group: ${group.name}`]);
+    const generatedAtRow = worksheet.insertRow(3, [
+      `Generated At: ${format(new Date(), "d MMMM yyyy, HH:mm")}`,
+    ]);
+    courseRow.eachCell((cell) => (cell.font = { bold: true }));
+    groupRow.eachCell((cell) => (cell.font = { bold: true }));
+    generatedAtRow.eachCell((cell) => (cell.font = { bold: true }));
+
+    worksheet.mergeCells("A1:E1");
 
     // Add rows for each subject
     Object.values(subjectAttendance).forEach((subject) => {
@@ -444,7 +503,6 @@ const getCourseWithSubjectReport = asyncHandler(async (req, res, next) => {
   await workbook.xlsx.write(res);
   res.end();
 });
-
 export {
   getCourseReport,
   getCourseWithGroupsReport,
