@@ -266,10 +266,13 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
             ? ((week.present / week.total) * 100).toFixed(2)
             : "0.00",
       })),
-      overallAttendance: (
-        (student.overallAttendance.present / student.overallAttendance.total) *
-        100
-      ).toFixed(2),
+      overallAttendance: Number(
+        (
+          (student.overallAttendance.present /
+            student.overallAttendance.total) *
+          100
+        ).toFixed(2)
+      ),
       comments: student.comments,
     }));
 
@@ -284,40 +287,25 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
         header: "Student ID",
         key: "studentId",
         width: 10,
-        style: {
-          font: { bold: true },
-        },
       },
       {
         header: "Student Name",
         key: "studentName",
         width: 20,
-        style: {
-          font: { bold: true },
-        },
       },
       ...Array.from({ length: 12 }, (_, i) => ({
         header: `Week ${i + 1} (%)`,
         key: `week${i + 1}`,
         width: 15,
-        style: {
-          font: { bold: true },
-        },
       })),
       {
         header: "Overall Attendance (%)",
         key: "overallAttendance",
         width: 20,
-        style: {
-          font: { bold: true },
-        },
       },
       {
         header: "Comments",
         key: "comments",
-        style: {
-          font: { bold: true },
-        },
       },
     ];
 
@@ -343,7 +331,9 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
           },
           {}
         ),
-        overallAttendance: data.overallAttendance,
+        overallAttendance: isNaN(data.overallAttendance)
+          ? 0
+          : data.overallAttendance,
         comments: data.comments,
       });
     });
@@ -446,17 +436,11 @@ const getCourseWithSubjectReport = asyncHandler(async (req, res, next) => {
         header: "Subject",
         key: "subject",
         width: 20,
-        style: {
-          font: { bold: true },
-        },
       },
       ...Array.from({ length: 12 }, (_, i) => ({
         header: `Week ${i + 1} (%)`,
         key: `week${i + 1}`,
         width: 15,
-        style: {
-          font: { bold: true },
-        },
       })),
     ];
 
