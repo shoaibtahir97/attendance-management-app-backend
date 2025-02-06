@@ -19,37 +19,88 @@ const uploadTimeTable = asyncHandler(async (req, res, next): Promise<any> => {
   const workbook = xlsx.readFile(file);
   const sheetName = workbook?.SheetNames[0];
   const sheet = workbook.Sheets[sheetName!];
-  const worksheet: any = xlsx.utils.sheet_to_json(sheet!);
+  const worksheet: any[] = xlsx.utils.sheet_to_json(sheet!);
 
-  const bulkOperations: any[] = [];
-  for (const row of worksheet) {
-    const { group, dayOfWeek, subject, teacher, startTime, endTime, room } =
-      row;
-    // if (
-    //   [group, dayOfWeek, subject, teacher, startTime, endTime, room].some(
-    //     (item: string) => item?.trim() === ""
-    //   )
-    // ) {
-    //   res.status(400);
-    //   throw new Error("All fields must be filled");
-    // }
-    // const [teacherFirstName, teacherLastName] = teacher.split(" ");
-    try {
+  const requiredColumns = [
+    "group",
+    "dayOfWeek",
+    "subject",
+    "teacher",
+    "startTime",
+    "endTime",
+    "room",
+  ];
+
+  const firstRow = worksheet[0];
+
+  const missingColumns = requiredColumns.filter(
+    (column) => !(column in firstRow)
+  );
+
+  if (missingColumns.length > 0) {
+    fs.unlinkSync(file);
+    res.status(400);
+    throw new Error(`Missing required columns: ${missingColumns.join(", ")}`);
+  }
+
+  try {
+    const bulkOperations: any[] = [];
+    for (const [index, row] of worksheet.entries()) {
+      const { group, dayOfWeek, subject, teacher, startTime, endTime, room } =
+        row;
+
+      if (
+        [group, dayOfWeek, subject, teacher, startTime, endTime, room].some(
+          (item: string) => item === undefined || item === null
+        )
+      ) {
+        throw new Error(`All fields must be filled on row ${index + 2}`);
+      }
+
       const [subjectResult, groupResult, teacherResult] = await Promise.all([
-        await Subject.findOne({ code: subject }, { _id: 1 }).exec(),
-        await Group.findOne({ name: group }, { _id: 1 }).exec(),
+        await Subject.findOne(
+          {
+            code: {
+              $regex: new RegExp(`^${subject?.trim()?.toLowerCase()}$`, "i"),
+            },
+          },
+          { _id: 1 }
+        ).exec(),
+        await Group.findOne(
+          {
+            name: {
+              $regex: new RegExp(`^${group?.trim()?.toLowerCase()}$`, "i"),
+            },
+          },
+          { _id: 1 }
+        ).exec(),
         await User.findOne(
           {
             $or: [
               {
-                firstName: { $regex: new RegExp(`^${teacher?.trim()}$`, "i") },
+                firstName: {
+                  $regex: new RegExp(
+                    `^${teacher?.trim()?.toLowerCase()}$`,
+                    "i"
+                  ),
+                },
               },
-              { lastName: { $regex: new RegExp(`^${teacher?.trim()}$`, "i") } },
+              {
+                lastName: {
+                  $regex: new RegExp(
+                    `^${teacher?.trim()?.toLowerCase()}$`,
+                    "i"
+                  ),
+                },
+              },
               {
                 $expr: {
                   $regexMatch: {
                     input: { $concat: ["$firstName", " ", "$lastName"] },
-                    regex: new RegExp(`^${teacher?.trim()}$`, "i"),
+                    regex: new RegExp(
+                      `^${teacher?.trim()?.toLowerCase()}$`,
+                      "i"
+                    ),
                   },
                 },
               },
@@ -63,6 +114,22 @@ const uploadTimeTable = asyncHandler(async (req, res, next): Promise<any> => {
       const groupId = groupResult?._id;
       const teacherId = teacherResult?._id;
 
+      console.log({ subjectId, groupId, teacherId, index });
+
+      if (!subjectId) {
+        throw new Error(
+          `Subject code: ${subject} on row ${index + 2} does not exist`
+        );
+      }
+      if (groupId === undefined) {
+        throw new Error(`Group: ${group} on row ${index + 2} does not exist`);
+      }
+      if (!teacherId) {
+        throw new Error(
+          `Teacher: ${teacher} on row ${index + 2} does not exist`
+        );
+      }
+
       const newEntry = {
         dayOfWeek,
         subject: subjectId,
@@ -71,7 +138,6 @@ const uploadTimeTable = asyncHandler(async (req, res, next): Promise<any> => {
         endTime: convertExcelTime(endTime),
         room,
       };
-      console.log(newEntry);
       bulkOperations.push({
         updateOne: {
           filter: { group: groupId },
@@ -79,22 +145,24 @@ const uploadTimeTable = asyncHandler(async (req, res, next): Promise<any> => {
           upsert: true,
         },
       });
-    } catch (error) {
-      console.log("Error processing row:", error.message);
     }
-  }
 
-  if (bulkOperations.length > 0) {
-    await TimeTable.deleteMany();
-    await TimeTable.bulkWrite(bulkOperations);
-    fs.unlinkSync(file);
-    return res.json(
-      new APIResponse(200, null, "Timetable uploaded successfully")
-    );
-  } else {
+    if (bulkOperations.length > 0) {
+      await TimeTable.deleteMany();
+      await TimeTable.bulkWrite(bulkOperations);
+      fs.unlinkSync(file);
+      return res.json(
+        new APIResponse(200, null, "Timetable uploaded successfully")
+      );
+    } else {
+      fs.unlinkSync(file);
+      res.status(400);
+      throw new Error("No data found in the file");
+    }
+  } catch (err) {
     fs.unlinkSync(file);
     res.status(400);
-    throw new Error("No data found in the file");
+    throw new Error(err.message);
   }
 });
 
