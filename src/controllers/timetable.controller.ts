@@ -146,7 +146,7 @@ const uploadTimeTable = asyncHandler(async (req, res, next): Promise<any> => {
       }
 
       const newEntry = {
-        dayOfWeek,
+        dayOfWeek: dayOfWeek?.trim(),
         subject: subjectId,
         teacher: teacherId,
         startTime: convertExcelTime(startTime),
