@@ -60,9 +60,24 @@ const uploadTimeTable = asyncHandler(async (req, res, next): Promise<any> => {
       const [subjectResult, groupResult, teacherResult] = await Promise.all([
         await Subject.findOne(
           {
-            code: {
-              $regex: new RegExp(`^${subject?.trim()?.toLowerCase()}$`, "i"),
-            },
+            $or: [
+              {
+                code: {
+                  $regex: new RegExp(
+                    `^${subject?.trim()?.toLowerCase()}$`,
+                    "i"
+                  ),
+                },
+              },
+              {
+                name: {
+                  $regex: new RegExp(
+                    `^${subject?.trim()?.toLowerCase()}$`,
+                    "i"
+                  ),
+                },
+              },
+            ],
           },
           { _id: 1 }
         ).exec(),
