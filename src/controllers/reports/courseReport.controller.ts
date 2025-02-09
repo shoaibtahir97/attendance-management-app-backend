@@ -337,6 +337,33 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
         comments: data.comments,
       });
     });
+
+    const weeklyAverages = Array(12).fill(0);
+    reportData.forEach((data) => {
+      data.weeklyAttendance.forEach((week, index) => {
+        weeklyAverages[index] += Number(week.percentage);
+      });
+    });
+
+    weeklyAverages.forEach((sum, index) => {
+      weeklyAverages[index] = (sum / reportData.length).toFixed(2);
+    });
+
+    const summaryRow = worksheet.addRow({
+      studentId: "Average",
+      studentName: "",
+      ...weeklyAverages.reduce((acc, avg, index) => {
+        acc[`week${index + 1}`] = Number(avg);
+        return acc;
+      }, {}),
+      overallAttendance: "",
+      comments: "",
+    });
+
+    // Style the summary row
+    summaryRow.eachCell((cell) => {
+      cell.font = { bold: true };
+    });
   }
 
   // Set response headers
