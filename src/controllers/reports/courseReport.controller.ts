@@ -1,5 +1,6 @@
 import { format } from "date-fns";
 import ExcelJS from "exceljs";
+import path from "path";
 import { Attendance, IAttendance } from "../../models/attendance.model";
 import { Course } from "../../models/course.model";
 import { Group } from "../../models/group.model";
@@ -172,17 +173,26 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
     throw new Error("Course ID is required");
   }
 
-  // Fetch the course and all groups associated with it
   const course = await Course.findById(courseId).lean();
+
   if (!course) {
     res.status(404);
     throw new Error("Course not found");
   }
-
+  console.log("course", course);
   const groups = await Group.find({ course: courseId }).lean();
+  console.log("group", groups);
 
-  // Create a new workbook
   const workbook = new ExcelJS.Workbook();
+
+  const imagePath = path.join(
+    __dirname,
+    "../../../public",
+    "temp",
+    "logo512.png"
+  );
+
+  const logoId = workbook.addImage({ filename: imagePath, extension: "png" });
 
   // Loop through each group and create a sheet
   for (const [index, group] of groups.entries()) {
@@ -201,7 +211,7 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
     const attendanceRecords: IAttendance[] = await Attendance.find({
       group: groupId,
     }).lean();
-
+    console.log("attendanceRecords", attendanceRecords);
     // Function to calculate week number
     function getWeekNumber(date: Date, startDate: Date): number {
       const start = new Date(startDate).getTime();
@@ -231,7 +241,7 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
             : "",
       };
     });
-
+    console.log("studentAttendance", studentAttendance);
     const cohortStartDate = new Date(course.cohortStartDate);
 
     // Populate attendance data
@@ -275,11 +285,16 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
       ),
       comments: student.comments,
     }));
-
+    console.log("reportData", reportData);
     // Add a new worksheet for the group
     const worksheet = workbook.addWorksheet(
       `Group ${group?.name?.replaceAll("/", "_")}-${index}`
     );
+
+    worksheet.addImage(logoId, {
+      tl: { col: 10, row: 0 },
+      br: { col: 12, row: 2 },
+    });
 
     // Add headers
     worksheet.columns = [
@@ -314,6 +329,7 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
     const generatedAtRow = worksheet.insertRow(3, [
       `Generated At: ${format(new Date(), "d MMMM yyyy, HH:mm")}`,
     ]);
+
     courseRow.eachCell((cell) => (cell.font = { bold: true }));
     groupRow.eachCell((cell) => (cell.font = { bold: true }));
     generatedAtRow.eachCell((cell) => (cell.font = { bold: true }));
@@ -339,6 +355,7 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
     });
 
     const weeklyAverages = Array(12).fill(0);
+
     reportData.forEach((data) => {
       data.weeklyAttendance.forEach((week, index) => {
         weeklyAverages[index] += Number(week.percentage);

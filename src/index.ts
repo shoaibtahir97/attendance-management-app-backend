@@ -20,7 +20,7 @@ connectDB()
     app.listen(PORT, () => {
       console.log(`App is running on http://localhost:${PORT}`);
       keepAlive();
-    });
+    }); 
   })
   .catch((err) => {
     console.log(`MongoDB Connection FAILED:${err}`);
