@@ -1,5 +1,6 @@
 import { format } from "date-fns";
 import { Course } from "../models/course.model";
+import { Group } from "../models/group.model";
 import { Student } from "../models/student.model";
 import { APIResponse } from "../utils/APIResponse";
 import { asyncHandler } from "../utils/asyncHandler";
@@ -118,7 +119,7 @@ const getCourseById = asyncHandler(async (req, res, next): Promise<any> => {
 });
 
 // @desc Update a course
-// @route PUT /api/v1/students/:id
+// @route PUT /api/v1/courses/:id
 // @access Private/Admin
 const updateCourse = asyncHandler(async (req, res, next): Promise<any> => {
   const updatedCourse = await Course.findByIdAndUpdate(
@@ -159,8 +160,25 @@ const getCoursesList = asyncHandler(async (req, res, next): Promise<any> => {
   res.json(new APIResponse(200, response));
 });
 
+// @desc   Delete a course
+// @route  POST /api/v1/courses/:id
+// @access Private/Admin
+const deleteCourse = asyncHandler(async (req, res, next): Promise<any> => {
+  const deletedCourse = await Course.findByIdAndDelete(req.params.id);
+  if (!deletedCourse) {
+    res.status(400);
+    throw new Error("Resource not found");
+  }
+
+  await Group.deleteMany({ course: deletedCourse._id });
+  await Student.deleteMany({ courseName: deletedCourse._id });
+
+  res.json(new APIResponse(200, null, "Course deleted successfully"));
+});
+
 export {
   createCourse,
+  deleteCourse,
   getCourseById,
   getCourses,
   getCoursesList,
