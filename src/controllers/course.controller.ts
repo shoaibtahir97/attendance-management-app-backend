@@ -171,16 +171,9 @@ const deleteCourse = asyncHandler(async (req, res, next): Promise<any> => {
   }
 
   await Group.deleteMany({ course: deletedCourse._id });
-
   await Student.deleteMany({ courseName: deletedCourse._id });
 
-  res.json(
-    new APIResponse(
-      200,
-      null,
-      "Course deleted successfully along with corresponding groups and students"
-    )
-  );
+  res.json(new APIResponse(200, null, "Course deleted successfully"));
 });
 
 export {
