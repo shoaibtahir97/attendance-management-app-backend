@@ -64,6 +64,7 @@ const getCourses = asyncHandler(async (req, res, next): Promise<any> => {
 const createCourse = asyncHandler(async (req, res, next) => {
   let { name, code, cohortStartDate, cohortEndDate, modules } = req.body;
 
+  // Validate required fields
   if (
     [name, code, cohortStartDate, cohortEndDate].some(
       (field) => field?.trim() === undefined
@@ -73,15 +74,39 @@ const createCourse = asyncHandler(async (req, res, next) => {
     throw new Error("All fields are required");
   }
 
+  // Validate modules
   if (modules.length === 0) {
     res.status(400);
     throw new Error("Module is required");
   }
 
-  name = name?.toLowerCase();
+  // Normalize cohortStartDate to store only the date part
+  const normalizedCohortStartDate = new Date(cohortStartDate)
+    .toISOString()
+    .split("T")[0];
+  const normalizedCohortEndDate = new Date(cohortEndDate)
+    .toISOString()
+    .split("T")[0];
 
+  // Check if the course already exists
   const isCourseExist = await Course.findOne({
-    $and: [{ name }, { cohortStartDate }],
+    $and: [
+      {
+        name: {
+          $regex: new RegExp(`^${name?.trim()?.toLowerCase()}$`, "i"),
+        },
+      },
+      {
+        cohortStartDate: {
+          $gte: new Date(normalizedCohortStartDate!), // Start of the day
+          $lt: new Date(
+            new Date(normalizedCohortStartDate!).setDate(
+              new Date(normalizedCohortStartDate!).getDate() + 1
+            )
+          ), // End of the day
+        },
+      },
+    ],
   });
 
   if (isCourseExist) {
@@ -89,11 +114,12 @@ const createCourse = asyncHandler(async (req, res, next) => {
     throw new Error("Course already exists");
   }
 
+  // Create the course
   const course = await Course.create({
-    name,
+    name: name?.toLowerCase(),
     code,
-    cohortStartDate: new Date(cohortStartDate).toISOString(),
-    cohortEndDate: new Date(cohortEndDate).toISOString(),
+    cohortStartDate: new Date(normalizedCohortStartDate!), // Save only the date part
+    cohortEndDate: new Date(normalizedCohortEndDate!), // Save only the date part
     modules,
   });
 
