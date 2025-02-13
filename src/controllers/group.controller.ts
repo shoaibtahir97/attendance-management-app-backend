@@ -20,7 +20,9 @@ const createGroup = asyncHandler(async (req, res): Promise<any> => {
   };
 
   const isGroupExist = await Group.findOne({
-    name: reqBody.name,
+    name: {
+      $regex: new RegExp(`^${name?.trim()?.toLowerCase()}$`, "i"),
+    },
   });
 
   if (isGroupExist) {
