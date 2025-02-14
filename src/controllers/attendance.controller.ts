@@ -1,8 +1,8 @@
 import dayjs from "dayjs";
+import { Request, Response } from "express";
 import { Attendance } from "../models/attendance.model";
 import { APIResponse } from "../utils/APIResponse";
 import { asyncHandler } from "../utils/asyncHandler";
-import { Request, Response } from "express";
 
 // @desc   Fetch marked attendance
 // @route  GET /api/v1/attendance
@@ -125,8 +125,26 @@ const markAttendance = asyncHandler(
     });
 
     await attendance.save();
-    return res.json(new APIResponse(200, "Attendance marked successfully"));
+    return res.json(
+      new APIResponse(200, null, "Attendance marked successfully")
+    );
   }
 );
 
-export { getAttendance, markAttendance };
+// @desc   Delete attendance
+// @route  DELETE /api/v1/attendance/:id
+// @access Private/Admin
+
+const deleteAttendance = asyncHandler(async (req, res) => {
+  const deletedAttendance = await Attendance.findByIdAndDelete(req.params.id, {
+    new: true,
+  });
+
+  if (!deletedAttendance) {
+    res.status(400);
+    throw new Error("Attendnace not found");
+  }
+  res.json(new APIResponse(200, null, "Attendance reset successfully"));
+});
+
+export { deleteAttendance, getAttendance, markAttendance };
