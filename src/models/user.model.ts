@@ -47,7 +47,7 @@ const userSchema = new Schema<IUser>(
       required: true,
     },
     subjects: [{ type: Schema.Types.ObjectId, ref: "Subject" }],
-    isActive: { type: Boolean, default: false },
+    isActive: { type: Boolean, default: true },
     hasPendingInvitation: { type: Boolean, default: true },
     resetPasswordToken: { type: String },
     resetPasswordExpires: { type: Date },

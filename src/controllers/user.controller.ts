@@ -21,6 +21,11 @@ const authUser = asyncHandler(async (req, res, next): Promise<any> => {
 
   const user = await User.findOne({ email });
 
+  if (user?.isActive === false) {
+    res.status(401);
+    throw new Error("Access denied");
+  }
+
   if (user && (await user.matchPassword(password))) {
     const userJSON = user.toJSON();
 
@@ -46,11 +51,12 @@ const registerUser = asyncHandler(async (req, res, next): Promise<any> => {
     role,
     subjects,
     gender,
+    isActive,
   } = req.body;
 
   if (
     [firstName, lastName, email, password, phone, role, gender].some(
-      (item) => item?.trim() === undefined
+      (item) => item?.trim() === undefined || item?.trim() === null
     )
   ) {
     res.status(400);
@@ -62,7 +68,11 @@ const registerUser = asyncHandler(async (req, res, next): Promise<any> => {
     throw new Error("Teacher's group and subject are required");
   }
 
-  const isUserExist = await User.findOne({ email });
+  const isUserExist = await User.findOne({
+    email: {
+      $regex: new RegExp(`^${email?.trim()?.toLowerCase()}$`, "i"),
+    },
+  });
 
   if (isUserExist) {
     res.status(400);
@@ -77,6 +87,7 @@ const registerUser = asyncHandler(async (req, res, next): Promise<any> => {
     phone,
     role,
     gender,
+    isActive,
     ...(role === "teacher" ? { subjects } : undefined),
   });
 
