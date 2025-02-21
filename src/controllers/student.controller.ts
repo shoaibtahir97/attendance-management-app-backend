@@ -86,7 +86,7 @@ const getStudentById = asyncHandler(async (req, res, next): Promise<any> => {
     .populate({
       path: "notes",
       model: "Note",
-      select: "note createdBy updatedAt ",
+      select: "note createdBy updatedAt noteAttachment ",
       populate: {
         path: "createdBy",
         model: "User",

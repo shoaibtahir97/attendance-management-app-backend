@@ -3,6 +3,7 @@ import { IUser } from "./user.model";
 
 export interface INote extends Document {
   note: string;
+  noteAttachment: string;
   createdBy: Types.ObjectId | IUser;
   createdAt: Date;
 }
@@ -10,6 +11,7 @@ export interface INote extends Document {
 const noteSchema = new Schema<INote>(
   {
     note: { type: String, required: true },
+    noteAttachment: { type: String },
     createdBy: { type: Schema.Types.ObjectId, ref: "User", required: true },
   },
   { timestamps: true }
