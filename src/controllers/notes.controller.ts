@@ -2,10 +2,17 @@ import { Note } from "../models/notes.model";
 import { Student } from "../models/student.model";
 import { APIResponse } from "../utils/APIResponse";
 import { asyncHandler } from "../utils/asyncHandler";
+import {
+  deleteFromCloudinary,
+  updateFileOnCloudinary,
+  uploadOnCloudinary,
+} from "../utils/cloudinary";
 
 const createNote = asyncHandler(async (req, res, next) => {
   const { studentId, note } = req.body;
   const { _id } = req.user;
+  const files = req.files as { [fieldname: string]: Express.Multer.File[] };
+  const noteAttachmentLocalPath: string = files?.noteAttachment?.[0]?.path!;
 
   if (note === "") {
     res.status(400);
@@ -15,10 +22,15 @@ const createNote = asyncHandler(async (req, res, next) => {
     res.status(400);
     throw new Error("Student ID is required");
   }
+  let cloudinaryUrl;
+  if (noteAttachmentLocalPath) {
+    cloudinaryUrl = await uploadOnCloudinary(noteAttachmentLocalPath, "notes");
+  }
 
   const createdNote = await Note.create({
     note,
     studentId,
+    ...(cloudinaryUrl ? { noteAttachment: cloudinaryUrl } : null),
     createdBy: _id,
   });
 
@@ -37,14 +49,26 @@ const createNote = asyncHandler(async (req, res, next) => {
 const updateNote = asyncHandler(async (req, res, next) => {
   const { note } = req.body;
   const { _id } = req.user;
+  const files = req.files as { [fieldname: string]: Express.Multer.File[] };
+  const noteAttachmentLocalPath: string = files?.noteAttachment?.[0]?.path!;
 
+  const attachedNote = await Note.findById(req.params.id);
+  let cloudinaryUrl;
+  if (attachedNote?.noteAttachment && noteAttachmentLocalPath) {
+    cloudinaryUrl = await updateFileOnCloudinary(
+      noteAttachmentLocalPath,
+      attachedNote?.noteAttachment,
+      "notes"
+    );
+  }
   const updatedNote = await Note.findByIdAndUpdate(
     req.params.id,
-    { note, createdBy: _id },
+    { note, createdBy: _id, noteAttachment: cloudinaryUrl },
     {
       new: true,
     }
   );
+
   if (updatedNote) {
     res.json(new APIResponse(200, updatedNote, "Note updated successfully"));
   } else {
@@ -55,7 +79,11 @@ const updateNote = asyncHandler(async (req, res, next) => {
 
 const deleteNote = asyncHandler(async (req, res, next) => {
   const deletedNote = await Note.findByIdAndDelete(req.params.id);
+  console.log("deletedNote", deletedNote);
   if (deletedNote) {
+    if (deletedNote.noteAttachment) {
+      await deleteFromCloudinary(deletedNote.noteAttachment, "notes");
+    }
     res.json(new APIResponse(200, {}, "Note deleted successfully"));
   } else {
     res.status(404);
