@@ -293,6 +293,8 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
             student.weeklyAttendance[weekNumber - 1].present++;
             student.overallAttendance.present++;
           }
+          if (attendance.reason)
+            student.comments += `${student.comments ? ",\n" : ""}${attendance.reason}`;
         }
       });
     });
