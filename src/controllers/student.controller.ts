@@ -325,7 +325,7 @@ const registerBulkStudents = asyncHandler(
           },
           {
             $setOnInsert: {
-              name: course?.trim()?.toLowerCase(), // Set the name directly as a string
+              name: course?.trim(), // Set the name directly as a string
               cohortStartDate: new Date(normalizedCohortDate!), // Store only the date part
             },
           },
@@ -341,7 +341,7 @@ const registerBulkStudents = asyncHandler(
           },
           {
             $setOnInsert: {
-              name: group?.trim()?.toLowerCase(), // Set the name directly as a string
+              name: group?.trim(), // Set the name directly as a string
               course: existingCourse._id, // Use the existing course ID
             },
           },

@@ -1,5 +1,5 @@
 import { Document, model, Schema, Types } from "mongoose";
-import { moduleEnum } from "./course.model";
+import { Course } from "./course.model";
 import { INote } from "./notes.model";
 
 export interface IStudent extends Document {
@@ -13,7 +13,8 @@ export interface IStudent extends Document {
   email: string;
   group: Types.ObjectId;
   courseName: Types.ObjectId;
-  year: number;
+  currentYear: number;
+  currentSemester: number;
   nationality: string;
   numOfWarningLettersIssued: Types.ObjectId[];
   notes: INote[];
@@ -50,10 +51,18 @@ const studentSchema = new Schema<IStudent>(
     },
     group: { type: Schema.Types.ObjectId, ref: "Group", required: true },
     courseName: { type: Schema.Types.ObjectId, ref: "Course", required: true },
-    year: {
+    currentYear: {
       type: Number,
-      enum: Object.values(moduleEnum),
+      default: 1,
+      min: 1,
+      max: 4,
       required: true,
+    },
+    currentSemester: {
+      type: Number,
+      default: 1,
+      min: 1,
+      max: 2,
     },
     nationality: {
       type: String,
@@ -70,5 +79,19 @@ const studentSchema = new Schema<IStudent>(
   },
   { timestamps: true }
 );
+
+studentSchema.pre("save", async function (next) {
+  const student = this;
+  const course = await Course.findById(student.courseName);
+
+  if (!course) throw new Error("Course not found");
+
+  const maxYear = course.type === "BSC" ? 4 : 2;
+
+  if (student.currentYear > maxYear) {
+    throw new Error(`Current year cannot exceed ${maxYear} for this student`);
+  }
+  next();
+});
 
 export const Student = model("Student", studentSchema);

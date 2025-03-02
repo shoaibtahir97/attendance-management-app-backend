@@ -5,15 +5,6 @@ import connectDB from "./db/index.js";
 
 const PORT = process.env.PORT;
 
-const keepAlive = () => {
-  setInterval(
-    () => {
-      https.get("https://attendance-management-app-backend-3kdw.onrender.com");
-    },
-    5 * 60 * 1000 //5 minutes interval
-  );
-};
-
 // Connect to Database
 connectDB()
   .then((res) => {
@@ -25,3 +16,12 @@ connectDB()
   .catch((err) => {
     console.log(`MongoDB Connection FAILED:${err}`);
   });
+
+const keepAlive = () => {
+  setInterval(
+    () => {
+      https.get("https://attendance-management-app-backend-3kdw.onrender.com");
+    },
+    5 * 60 * 1000 //5 minutes interval
+  );
+};
