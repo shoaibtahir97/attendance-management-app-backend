@@ -25,26 +25,18 @@ const studentSchema = new Schema<IStudent>(
     firstName: {
       type: String,
       required: true,
-      lowercase: true,
-      trim: true,
-      index: true,
     },
     lastName: {
       type: String,
       required: true,
-      lowercase: true,
-      trim: true,
     },
     studentId: { type: String },
-    DOB: {
-      type: Date,
-      // required: true
-    },
+    DOB: { type: Date },
     gender: { type: String, required: true },
     phone: { type: String },
     email: {
       type: String,
-      // required: true,
+      required: true,
       unique: true,
       lowercase: true,
     },
@@ -57,7 +49,6 @@ const studentSchema = new Schema<IStudent>(
     },
     nationality: {
       type: String,
-      // required: true,
     },
     numOfWarningLettersIssued: [
       {
