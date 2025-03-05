@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
   createTemplate,
   deleteTemplate,
+  getModelVariables,
   getTemplateById,
   getTemplates,
   updateTemplate,
@@ -14,6 +15,8 @@ router
   .route("/")
   .get(protect, getTemplates)
   .post(protect, admin, createTemplate);
+
+router.route("/variables").get(protect, admin, getModelVariables);
 
 router
   .route("/:id")

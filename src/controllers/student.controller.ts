@@ -11,10 +11,10 @@ import { parseExcelDate } from "../utils/formatDateTime";
 // @route  GET /api/v1/students
 // @access Private
 const getStudents = asyncHandler(async (req, res): Promise<any> => {
-  const { page, recordsPerPage, studentId, name, group } = req.query;
+  const { page, recordsPerPage, studentId, name, group, course } = req.query;
   const pageNum = Number(page) - 1 || 0;
   const recordsPerPageNum = Number(recordsPerPage) || 10;
-  const queries = { studentId, group };
+  const queries = { studentId, group, course };
   const queryObj: any = {};
 
   for (const [key, value] of Object.entries(queries)) {
@@ -24,11 +24,14 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
   }
 
   if (name) {
+    const queryName = name as string;
     queryObj.$or = [
-      { firstName: name ? new RegExp(name as string, "i") : undefined },
-      { lastName: name ? new RegExp(name as string, "i") : undefined },
-      { parentName: name ? new RegExp(name as string, "i") : undefined },
-    ].filter((condition) => condition !== undefined); // Remove undefined conditions
+      {
+        firstName: new RegExp(queryName?.trim()?.toLowerCase(), "i"),
+      },
+      { lastName: new RegExp(queryName as string, "i") },
+      { parentName: new RegExp(queryName as string, "i") },
+    ].filter((condition) => condition !== undefined);
   }
 
   const totalStudents = await Student.countDocuments();
