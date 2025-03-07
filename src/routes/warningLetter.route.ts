@@ -1,9 +1,9 @@
 import { Router } from "express";
-import { issueWarningLetter } from "../controllers/warningletter.controller";
+import { issueWarningLetters } from "../controllers/warningletter.controller";
 import { admin, protect } from "../middlewares/auth.middleware";
 
 const router = Router();
 
-router.post("/", protect, admin, issueWarningLetter);
+router.post("/", protect, admin, issueWarningLetters);
 
 export default router;
