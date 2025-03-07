@@ -216,11 +216,26 @@ const getModelVariables = asyncHandler(async (req, res, next): Promise<any> => {
   res.json(new APIResponse(200, variables));
 });
 
+// @desc Get Template List
+// @route GET api/v1/templates/list
+// @access Private/Admin
+const getTemplateList = asyncHandler(async (req, res, next): Promise<any> => {
+  const templates = await Template.find({ isActive: true }, { name: 1 });
+
+  const response = templates.map((template) => ({
+    value: template?._id,
+    label: template?.name,
+  }));
+
+  res.json(new APIResponse(200, response));
+});
+
 export {
   createTemplate,
   deleteTemplate,
   getModelVariables,
   getTemplateById,
+  getTemplateList,
   getTemplates,
   updateTemplate,
 };
