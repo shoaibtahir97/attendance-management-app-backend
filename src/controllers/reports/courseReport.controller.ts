@@ -258,9 +258,9 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
     })),
     { key: "overallAttendance", width: 20 },
     { key: "comments", width: 30 },
-    { key: "intervention1", width: 30 },
-    { key: "intervention2", width: 30 },
-    { key: "intervention3", width: 30 },
+    { key: "intervention1", width: 20 },
+    { key: "intervention2", width: 20 },
+    { key: "intervention3", width: 20 },
   ];
 
   worksheet.mergeCells("A1:E1");
