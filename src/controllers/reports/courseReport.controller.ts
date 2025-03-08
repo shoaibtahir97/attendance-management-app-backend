@@ -195,13 +195,11 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
     extension: "png",
   });
 
-  // Insert the image spanning up to column 5
   worksheet.addImage(logoId, {
     tl: { col: 0.5, row: 0.5 } as Anchor,
     br: { col: 5.5, row: 3 } as Anchor,
   });
 
-  // Add course information
   worksheet.addRow([`Course: ${course.name}`]).eachCell((cell) => {
     cell.font = { bold: true };
   });
@@ -216,12 +214,34 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
   worksheet.addRow([]);
   worksheet.addRow([]);
 
+  function getWeekDates(
+    startDate: Date,
+    weekNumber: number
+  ): { start: string; end: string } {
+    const start = new Date(startDate);
+    start.setDate(start.getDate() + (weekNumber - 1) * 7);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 6);
+    return {
+      start: format(start, "dd-MM-yyyy"),
+      end: format(end, "dd-MM-yyyy"),
+    };
+  }
+
+  const weekHeaders = Array.from({ length: 12 }, (_, i) => {
+    const weekDates = getWeekDates(course?.cohortStartDate, i + 1);
+    return `Week ${i + 1} (${weekDates.start} To ${weekDates.end})`;
+  });
+
   worksheet.getRow(10).values = [
     "Student ID",
     "Student Name",
-    ...Array.from({ length: 12 }, (_, i) => `Week ${i + 1} (%)`),
+    ...weekHeaders,
     "Overall Attendance (%)",
-    "Comments",
+    "Authorized/Unauthorized",
+    "Intervention 1",
+    "Intervention 2",
+    "Intervention 3",
   ];
 
   worksheet.getRow(10).font = { bold: true };
@@ -232,10 +252,13 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
     { key: "studentName", width: 20 },
     ...Array.from({ length: 12 }, (_, i) => ({
       key: `week${i + 1}`,
-      width: 15,
+      width: 30,
     })),
     { key: "overallAttendance", width: 20 },
     { key: "comments", width: 30 },
+    { key: "intervention1", width: 30 },
+    { key: "intervention2", width: 30 },
+    { key: "intervention3", width: 30 },
   ];
 
   worksheet.mergeCells("A1:E1");
@@ -245,8 +268,13 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
 
     const students: IStudent[] = await Student.find({ group: groupId })
       .populate({ path: "notes", model: "Note", select: "note" })
+      .populate({
+        path: "numOfWarningLettersIssued",
+        model: "WarningLetter",
+        select: "type",
+      })
       .lean();
-
+    console.log("students", students);
     const attendanceRecords: IAttendance[] = await Attendance.find({
       group: groupId,
     }).lean();
@@ -273,6 +301,18 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
         student.notes && student.notes.length > 0
           ? student.notes.reduce((acc, note) => acc + `${note.note}, `, "")
           : "",
+      intervention1:
+        student.numOfWarningLettersIssued.length >= 1
+          ? "1st Warning Letter"
+          : undefined,
+      intervention2:
+        student.numOfWarningLettersIssued.length >= 2
+          ? "2nd Warning Letter"
+          : undefined,
+      intervention3:
+        student.numOfWarningLettersIssued.length >= 3
+          ? "3rd Warning Letter"
+          : undefined,
     }));
 
     const cohortStartDate = new Date(course.cohortStartDate);
@@ -317,6 +357,9 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
         ).toFixed(2)
       ),
       comments: student.comments,
+      intervention1: student.intervention1,
+      intervention2: student.intervention2,
+      intervention3: student.intervention3,
     }));
 
     // Add group name row
@@ -339,6 +382,9 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
           ? 0
           : data.overallAttendance,
         comments: data.comments,
+        intervention1: data.intervention1,
+        intervention2: data.intervention2,
+        intervention3: data.intervention3,
       });
     });
 
