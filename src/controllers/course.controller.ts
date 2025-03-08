@@ -1,6 +1,5 @@
 import { format } from "date-fns";
 import { Course } from "../models/course.model";
-import { Group } from "../models/group.model";
 import { Student } from "../models/student.model";
 import { APIResponse } from "../utils/APIResponse";
 import { asyncHandler } from "../utils/asyncHandler";
@@ -64,7 +63,6 @@ const getCourses = asyncHandler(async (req, res, next): Promise<any> => {
 const createCourse = asyncHandler(async (req, res, next) => {
   let { name, code, cohortStartDate, cohortEndDate, modules } = req.body;
 
-  // Validate required fields
   if (
     [name, code, cohortStartDate, cohortEndDate].some(
       (field) => field?.trim() === undefined
@@ -74,39 +72,15 @@ const createCourse = asyncHandler(async (req, res, next) => {
     throw new Error("All fields are required");
   }
 
-  // Validate modules
   if (modules.length === 0) {
     res.status(400);
     throw new Error("Module is required");
   }
 
-  // Normalize cohortStartDate to store only the date part
-  const normalizedCohortStartDate = new Date(cohortStartDate)
-    .toISOString()
-    .split("T")[0];
-  const normalizedCohortEndDate = new Date(cohortEndDate)
-    .toISOString()
-    .split("T")[0];
+  name = name?.toLowerCase();
 
-  // Check if the course already exists
   const isCourseExist = await Course.findOne({
-    $and: [
-      {
-        name: {
-          $regex: new RegExp(`^${name?.trim()?.toLowerCase()}$`, "i"),
-        },
-      },
-      {
-        cohortStartDate: {
-          $gte: new Date(normalizedCohortStartDate!), // Start of the day
-          $lt: new Date(
-            new Date(normalizedCohortStartDate!).setDate(
-              new Date(normalizedCohortStartDate!).getDate() + 1
-            )
-          ), // End of the day
-        },
-      },
-    ],
+    $and: [{ name }, { cohortStartDate }],
   });
 
   if (isCourseExist) {
@@ -114,12 +88,11 @@ const createCourse = asyncHandler(async (req, res, next) => {
     throw new Error("Course already exists");
   }
 
-  // Create the course
   const course = await Course.create({
-    name: name?.toLowerCase(),
+    name,
     code,
-    cohortStartDate: new Date(normalizedCohortStartDate!), // Save only the date part
-    cohortEndDate: new Date(normalizedCohortEndDate!), // Save only the date part
+    cohortStartDate: new Date(cohortStartDate).toISOString(),
+    cohortEndDate: new Date(cohortEndDate).toISOString(),
     modules,
   });
 
@@ -145,7 +118,7 @@ const getCourseById = asyncHandler(async (req, res, next): Promise<any> => {
 });
 
 // @desc Update a course
-// @route PUT /api/v1/courses/:id
+// @route PUT /api/v1/students/:id
 // @access Private/Admin
 const updateCourse = asyncHandler(async (req, res, next): Promise<any> => {
   const updatedCourse = await Course.findByIdAndUpdate(
@@ -186,25 +159,8 @@ const getCoursesList = asyncHandler(async (req, res, next): Promise<any> => {
   res.json(new APIResponse(200, response));
 });
 
-// @desc   Delete a course
-// @route  POST /api/v1/courses/:id
-// @access Private/Admin
-const deleteCourse = asyncHandler(async (req, res, next): Promise<any> => {
-  const deletedCourse = await Course.findByIdAndDelete(req.params.id);
-  if (!deletedCourse) {
-    res.status(400);
-    throw new Error("Resource not found");
-  }
-
-  await Group.deleteMany({ course: deletedCourse._id });
-  await Student.deleteMany({ courseName: deletedCourse._id });
-
-  res.json(new APIResponse(200, null, "Course deleted successfully"));
-});
-
 export {
   createCourse,
-  deleteCourse,
   getCourseById,
   getCourses,
   getCoursesList,

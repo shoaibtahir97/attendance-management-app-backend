@@ -30,24 +30,19 @@ const getWarningLetterReport = asyncHandler(
         ],
       });
 
-    const groupedData = warningLetters
-      .filter((warningLetter) => warningLetter.student)
-      .reduce((acc: any[], curr) => {
-        const studentId = curr?.student?._id;
-
-        let studentGroup = acc?.find(
-          (item) => item?.student?._id === studentId
-        );
-        if (!studentGroup) {
-          studentGroup = {
-            student: curr.student,
-            warningLetters: [],
-          };
-          acc.push(studentGroup);
-        }
-        studentGroup?.warningLetters?.push(curr.type);
-        return acc;
-      }, []);
+    const groupedData = warningLetters.reduce((acc: any[], curr) => {
+      const studentId = curr.student._id;
+      let studentGroup = acc.find((item) => item.student._id === studentId);
+      if (!studentGroup) {
+        studentGroup = {
+          student: curr.student,
+          warningLetters: [],
+        };
+        acc.push(studentGroup);
+      }
+      studentGroup.warningLetters.push(curr.type);
+      return acc;
+    }, []);
 
     const response = {
       warningLetters: groupedData,
@@ -83,21 +78,19 @@ const downloadWarningLetterReportPdf = asyncHandler(
       ],
     });
 
-    const groupedData = warningLetters
-      .filter((warningLetter) => warningLetter.student)
-      .reduce((acc: any[], curr) => {
-        const studentId = curr.student._id;
-        let studentGroup = acc.find((item) => item.student._id === studentId);
-        if (!studentGroup) {
-          studentGroup = {
-            student: curr.student,
-            warningLetters: [],
-          };
-          acc.push(studentGroup);
-        }
-        studentGroup.warningLetters.push(curr.type);
-        return acc;
-      }, []);
+    const groupedData = warningLetters.reduce((acc: any[], curr) => {
+      const studentId = curr.student._id;
+      let studentGroup = acc.find((item) => item.student._id === studentId);
+      if (!studentGroup) {
+        studentGroup = {
+          student: curr.student,
+          warningLetters: [],
+        };
+        acc.push(studentGroup);
+      }
+      studentGroup.warningLetters.push(curr.type);
+      return acc;
+    }, []);
 
     if (groupedData.length > 0) {
       const pdfBytes = await generateWarningLetterPDF(groupedData);

@@ -1,42 +1,31 @@
-import { Document, model, Schema, Types } from "mongoose";
+import { model, Schema } from "mongoose";
 import { moduleEnum } from "./course.model";
-import { INote } from "./notes.model";
 
-export interface IStudent extends Document {
-  _id: Types.ObjectId;
-  firstName: string;
-  lastName: string;
-  studentId: string;
-  DOB: Date;
-  gender: string;
-  phone: string;
-  email: string;
-  group: Types.ObjectId;
-  courseName: Types.ObjectId;
-  year: number;
-  nationality: string;
-  numOfWarningLettersIssued: Types.ObjectId[];
-  notes: INote[];
-  isActive: boolean;
-}
-
-const studentSchema = new Schema<IStudent>(
+const studentSchema = new Schema(
   {
     firstName: {
       type: String,
       required: true,
+      lowercase: true,
+      trim: true,
+      index: true,
     },
     lastName: {
       type: String,
       required: true,
+      lowercase: true,
+      trim: true,
     },
     studentId: { type: String },
-    DOB: { type: Date },
+    DOB: {
+      type: Date,
+      // required: true
+    },
     gender: { type: String, required: true },
     phone: { type: String },
     email: {
       type: String,
-      required: true,
+      // required: true,
       unique: true,
       lowercase: true,
     },
@@ -49,6 +38,7 @@ const studentSchema = new Schema<IStudent>(
     },
     nationality: {
       type: String,
+      // required: true,
     },
     numOfWarningLettersIssued: [
       {
@@ -56,7 +46,6 @@ const studentSchema = new Schema<IStudent>(
         ref: "WarningLetter",
       },
     ],
-    notes: [{ type: Schema.Types.ObjectId, ref: "Note" }],
     isActive: { type: Boolean, default: true },
   },
   { timestamps: true }
