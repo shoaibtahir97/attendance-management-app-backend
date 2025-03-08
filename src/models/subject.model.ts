@@ -1,11 +1,4 @@
-import { Document, Schema, Types, model } from "mongoose";
-
-export interface ISubject extends Document {
-  _id: Types.ObjectId;
-  name: string;
-  code: string;
-  description?: string;
-}
+import { Schema, model } from "mongoose";
 
 const subjectSchema = new Schema(
   {

@@ -11,10 +11,10 @@ import { parseExcelDate } from "../utils/formatDateTime";
 // @route  GET /api/v1/students
 // @access Private
 const getStudents = asyncHandler(async (req, res): Promise<any> => {
-  const { page, recordsPerPage, studentId, name, group, course } = req.query;
+  const { page, recordsPerPage, studentId, name, group } = req.query;
   const pageNum = Number(page) - 1 || 0;
   const recordsPerPageNum = Number(recordsPerPage) || 10;
-  const queries = { studentId, group, course };
+  const queries = { studentId, group };
   const queryObj: any = {};
 
   for (const [key, value] of Object.entries(queries)) {
@@ -24,14 +24,11 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
   }
 
   if (name) {
-    const queryName = name as string;
     queryObj.$or = [
-      {
-        firstName: new RegExp(queryName?.trim()?.toLowerCase(), "i"),
-      },
-      { lastName: new RegExp(queryName as string, "i") },
-      { parentName: new RegExp(queryName as string, "i") },
-    ].filter((condition) => condition !== undefined);
+      { firstName: name ? new RegExp(name as string, "i") : undefined },
+      { lastName: name ? new RegExp(name as string, "i") : undefined },
+      { parentName: name ? new RegExp(name as string, "i") : undefined },
+    ].filter((condition) => condition !== undefined); // Remove undefined conditions
   }
 
   const totalStudents = await Student.countDocuments();
@@ -85,18 +82,7 @@ const getStudentById = asyncHandler(async (req, res, next): Promise<any> => {
       path: "numOfWarningLettersIssued",
       model: "WarningLetter",
       select: "type createdAt",
-    })
-    .populate({
-      path: "notes",
-      model: "Note",
-      select: "note createdBy updatedAt noteAttachment ",
-      populate: {
-        path: "createdBy",
-        model: "User",
-        select: "firstName lastName -_id",
-      },
     });
-
   if (student) {
     return res.json(new APIResponse(200, student));
   } else {
@@ -236,176 +222,119 @@ const registerBulkStudents = asyncHandler(
       res.status(400);
       throw new Error("File not found");
     }
+    // Read the file from the disk using fs
 
     const workbook = xlsx.readFile(file);
     const sheetName = workbook?.SheetNames[0];
     const sheet = workbook.Sheets[sheetName!];
     const studentData: any = xlsx.utils.sheet_to_json(sheet!);
 
-    const requiredColumns = [
-      "Student ID",
-      "First name",
-      "Last name",
-      "DOB",
-      "Phone",
-      "Email",
-      "Gender",
-      "Nationality",
-      "Group",
-      "Course",
-      "Cohort Date",
-      "Year",
-    ];
+    const bulkOperations = [];
+    for (const student of studentData) {
+      const existingStudent = await Student.findOne({
+        $or: [
+          { studentId: student["Student ID"] },
 
-    const firstRow = studentData[0];
+          { email: student["Email"] },
+        ],
+      });
 
-    const missingColumns = requiredColumns.filter(
-      (column) => !(column in firstRow)
-    );
+      let cohortDate = parseExcelDate(student["Cohort Date"]);
 
-    if (missingColumns.length > 0) {
-      fs.unlinkSync(file);
-      res.status(400);
-      throw new Error(`Missing required columns: ${missingColumns.join(", ")}`);
-    }
-
-    try {
-      const bulkOperations = [];
-      for (const [index, student] of studentData.entries()) {
-        let {
-          ["Student ID"]: studentId,
-          ["First name"]: firstName,
-          ["Last name"]: lastName,
-          DOB: dob,
-          Phone: phone,
-          Email: email,
-          Gender: gender,
-          Nationality: nationality,
-          Group: group,
-          Course: course,
-          ["Cohort Date"]: cohortDate,
-          Year: year,
-        } = student;
-        console.log("student", student);
-
-        if (
-          [
-            firstName,
-            lastName,
-            email,
-            gender,
-            group,
-            course,
-            cohortDate,
-            year,
-          ].some((field) => field === undefined || field === null)
-        ) {
-          res.status(400);
-          throw new Error(`All fields must be filled on row ${index + 2}`);
-        }
-
-        let parsedCohortDate = parseExcelDate(student["Cohort Date"]);
-
-        // Normalize cohortStartDate to store only the date part
-        const normalizedCohortDate = new Date(parsedCohortDate!)
-          .toISOString()
-          .split("T")[0];
-
-        // Get or Create Course
-        const existingCourse = await Course.findOneAndUpdate(
-          {
-            name: {
-              $regex: new RegExp(`^${course?.trim()?.toLowerCase()}$`, "i"),
-            },
-            cohortStartDate: {
-              $gte: new Date(normalizedCohortDate!), // Start of the day
-              $lt: new Date(
-                new Date(normalizedCohortDate!).setDate(
-                  new Date(normalizedCohortDate!).getDate() + 1
-                )
-              ), // End of the day
-            },
+      //  Get or Create Course
+      const course = await Course.findOneAndUpdate(
+        {
+          name: student["Course"]?.toLowerCase(),
+          cohortStartDate: new Date(cohortDate!)?.toISOString(),
+        },
+        {
+          $setOnInsert: {
+            name: student["Course"]?.toLowerCase(),
+            cohortStartDate: new Date(cohortDate!)?.toString(),
           },
-          {
-            $setOnInsert: {
-              name: course?.trim()?.toLowerCase(), // Set the name directly as a string
-              cohortStartDate: new Date(normalizedCohortDate!), // Store only the date part
-            },
-          },
-          { upsert: true, new: true }
-        ).exec();
+        },
+        { upsert: true, new: true }
+      ).exec();
 
-        // Get or Create Group
-        const existingGroup = await Group.findOneAndUpdate(
-          {
-            name: {
-              $regex: new RegExp(`^${group?.trim()?.toLowerCase()}$`, "i"),
-            },
-          },
-          {
-            $setOnInsert: {
-              name: group?.trim()?.toLowerCase(), // Set the name directly as a string
-              course: existingCourse._id, // Use the existing course ID
-            },
-          },
-          { upsert: true, new: true }
-        );
+      // Get  or Create Group
+      const group = await Group.findOneAndUpdate(
+        {
+          name: student["Group"],
+        },
+        { $setOnInsert: { name: student["Group"], course: course?._id } },
+        { upsert: true, new: true }
+      );
 
-        let dobDate = parseExcelDate(dob);
+      let dobDate = parseExcelDate(student["DOB"]);
 
-        // Prepare the student data
-        const studentUpdatedData = {
-          studentId: studentId,
-          firstName,
-          lastName,
-          gender,
-          DOB: dobDate || new Date("1970-01-01"),
-          phone,
-          email,
-          nationality,
-          group: existingGroup._id,
-          courseName: existingCourse._id,
-          year:
-            year?.toLowerCase()?.trim() === "foundation year"
-              ? 0
-              : year?.toLowerCase()?.trim() === "first year"
-                ? 1
-                : year?.toLowerCase()?.trim() === "second year"
-                  ? 2
-                  : year?.toLowerCase()?.trim() === "third year"
-                    ? 3
-                    : null,
-        };
-
+      if (existingStudent) {
         bulkOperations.push({
           updateOne: {
-            filter: { email }, // Use email as the unique identifier
-            update: { $set: studentUpdatedData },
-            upsert: true, // Insert if not found
+            filter: { _id: existingStudent._id },
+            update: {
+              $set: {
+                studentId: student["Student ID"],
+                firstName: student["First name"],
+                lastName: student["Last name"],
+                gender: student["Gender"],
+                DOB: dobDate || new Date("1970-01-01"),
+                phone: student["Phone"],
+                email: student["Email"],
+                nationality: student["Nationality"],
+                group: group._id,
+                courseName: course._id,
+                year:
+                  student["Year"] === "Foundation year"
+                    ? 0
+                    : student["Year"] === "First year"
+                      ? 1
+                      : student["Year"] === "Second year"
+                        ? 2
+                        : student["Year"] === "Third year"
+                          ? 3
+                          : null,
+              },
+            },
+          },
+        });
+      } else {
+        bulkOperations.push({
+          insertOne: {
+            document: {
+              studentId: student["Student ID"],
+              firstName: student["First name"],
+              lastName: student["Last name"],
+              gender: student["Gender"],
+              DOB: dobDate || new Date("1970-01-01"),
+              phone: student["Phone"],
+              email: student["Email"],
+              nationality: student["Nationality"],
+              group: group._id,
+              courseName: course._id,
+              year:
+                student["Year"] === "Foundation year"
+                  ? 0
+                  : student["Year"] === "First year"
+                    ? 1
+                    : student["Year"] === "Second year"
+                      ? 2
+                      : student["Year"] === "Third year"
+                        ? 3
+                        : null,
+            },
           },
         });
       }
-
-      if (bulkOperations.length > 0) {
-        await Student.bulkWrite(bulkOperations);
-
-        fs.unlinkSync(file);
-
-        return res.json(
-          new APIResponse(200, null, "Timetable uploaded successfully")
-        );
-      } else {
-        fs.unlinkSync(file);
-        res.status(400);
-        throw new Error("No data found in the file");
-      }
-    } catch (err) {
-      fs.unlinkSync(file);
-      res.status(400);
-      throw new Error(err.message);
     }
+
+    if (bulkOperations.length > 0) {
+      await Student.bulkWrite(bulkOperations);
+    }
+    fs.unlinkSync(file);
+    res.json(new APIResponse(201, null, "File uploaded successfully"));
   }
 );
+
 // @desc Get Student List
 // @route GET api/v1/students/list
 // @access Private/Admin

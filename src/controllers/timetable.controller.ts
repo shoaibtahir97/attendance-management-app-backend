@@ -15,144 +15,45 @@ import { convertExcelTime } from "../utils/formatDateTime";
 const uploadTimeTable = asyncHandler(async (req, res, next): Promise<any> => {
   const files = req.files as { [fieldname: string]: Express.Multer.File[] };
   const file: string = files?.timetable?.[0]?.path!;
-
   const workbook = xlsx.readFile(file);
   const sheetName = workbook?.SheetNames[0];
   const sheet = workbook.Sheets[sheetName!];
-  const worksheet: any[] = xlsx.utils.sheet_to_json(sheet!);
+  const worksheet: any = xlsx.utils.sheet_to_json(sheet!);
 
-  const requiredColumns = [
-    "group",
-    "dayOfWeek",
-    "subject",
-    "teacher",
-    "startTime",
-    "endTime",
-    "room",
-  ];
-
-  const firstRow = worksheet[0];
-
-  const missingColumns = requiredColumns.filter(
-    (column) => !(column in firstRow)
-  );
-
-  if (missingColumns.length > 0) {
-    fs.unlinkSync(file);
-    res.status(400);
-    throw new Error(`Missing required columns: ${missingColumns.join(", ")}`);
-  }
-
-  try {
-    const bulkOperations: any[] = [];
-    for (const [index, row] of worksheet.entries()) {
-      const { group, dayOfWeek, subject, teacher, startTime, endTime, room } =
-        row;
-
-      if (
-        [group, dayOfWeek, subject, teacher, startTime, endTime, room].some(
-          (item: string) => item === undefined || item === null
-        )
-      ) {
-        throw new Error(`All fields must be filled on row ${index + 2}`);
-      }
-
+  const bulkOperations: any[] = [];
+  for (const row of worksheet) {
+    const { group, dayOfWeek, subject, teacher, startTime, endTime, room } =
+      row;
+    const [teacherFirstName, teacherLastName] = teacher.split(" ");
+    try {
       const [subjectResult, groupResult, teacherResult] = await Promise.all([
-        await Subject.findOne(
-          {
-            $or: [
-              {
-                code: {
-                  $regex: new RegExp(
-                    `^${subject?.trim()?.toLowerCase()}$`,
-                    "i"
-                  ),
-                },
-              },
-              {
-                name: {
-                  $regex: new RegExp(
-                    `^${subject?.trim()?.toLowerCase()}$`,
-                    "i"
-                  ),
-                },
-              },
-            ],
-          },
-          { _id: 1 }
-        ).exec(),
-        await Group.findOne(
-          {
-            name: {
-              $regex: new RegExp(`^${group?.trim()?.toLowerCase()}$`, "i"),
-            },
-          },
-          { _id: 1 }
-        ).exec(),
+        await Subject.findOne({ name: subject }, { _id: 1 }).exec(),
+        await Group.findOne({ name: group }, { _id: 1 }).exec(),
         await User.findOne(
           {
             $or: [
               {
-                firstName: {
-                  $regex: new RegExp(
-                    `^${teacher?.trim()?.toLowerCase()}$`,
-                    "i"
-                  ),
-                },
-              },
-              {
-                lastName: {
-                  $regex: new RegExp(
-                    `^${teacher?.trim()?.toLowerCase()}$`,
-                    "i"
-                  ),
-                },
-              },
-              {
-                $expr: {
-                  $regexMatch: {
-                    input: { $concat: ["$firstName", " ", "$lastName"] },
-                    regex: new RegExp(
-                      `^${teacher?.trim()?.toLowerCase()}$`,
-                      "i"
-                    ),
-                  },
-                },
+                firstName: teacherFirstName,
+                lastName: teacherLastName,
               },
             ],
           },
           { _id: 1 }
         ).exec(),
       ]);
-
       const subjectId = subjectResult?._id;
       const groupId = groupResult?._id;
       const teacherId = teacherResult?._id;
-
-      console.log({ subjectId, groupId, teacherId, index });
-
-      if (!subjectId) {
-        throw new Error(
-          `Subject code: ${subject} on row ${index + 2} does not exist`
-        );
-      }
-      if (groupId === undefined) {
-        throw new Error(`Group: ${group} on row ${index + 2} does not exist`);
-      }
-      if (!teacherId) {
-        throw new Error(
-          `Teacher: ${teacher} on row ${index + 2} does not exist`
-        );
-      }
-
+      console.log(teacherResult, subject, dayOfWeek);
       const newEntry = {
-        dayOfWeek: dayOfWeek?.trim(),
+        dayOfWeek,
         subject: subjectId,
         teacher: teacherId,
         startTime: convertExcelTime(startTime),
         endTime: convertExcelTime(endTime),
         room,
       };
+
       bulkOperations.push({
         updateOne: {
           filter: { group: groupId },
@@ -160,24 +61,21 @@ const uploadTimeTable = asyncHandler(async (req, res, next): Promise<any> => {
           upsert: true,
         },
       });
+    } catch (error) {
+      console.log("Error processing row:", error.message);
     }
-
-    if (bulkOperations.length > 0) {
-      await TimeTable.deleteMany();
-      await TimeTable.bulkWrite(bulkOperations);
-      fs.unlinkSync(file);
-      return res.json(
-        new APIResponse(200, null, "Timetable uploaded successfully")
-      );
-    } else {
-      fs.unlinkSync(file);
-      res.status(400);
-      throw new Error("No data found in the file");
-    }
-  } catch (err) {
+  }
+  if (bulkOperations.length > 0) {
+    await TimeTable.deleteMany();
+    await TimeTable.bulkWrite(bulkOperations);
+    fs.unlinkSync(file);
+    return res.json(
+      new APIResponse(200, null, "Timetable uploaded successfully")
+    );
+  } else {
     fs.unlinkSync(file);
     res.status(400);
-    throw new Error(err.message);
+    throw new Error("No data found in the file");
   }
 });
 
@@ -309,7 +207,6 @@ const getAllTimeTables = asyncHandler(async (req, res, next): Promise<any> => {
         },
       },
     ]);
-
     res.json(new APIResponse(200, timeTables));
   } else {
     const timeTables = await TimeTable.find({})

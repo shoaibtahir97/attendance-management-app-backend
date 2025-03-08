@@ -3,7 +3,7 @@ import { Attendance } from "../../models/attendance.model";
 import { APIResponse } from "../../utils/APIResponse";
 import { asyncHandler } from "../../utils/asyncHandler";
 
-const getAllAttendanceReport = asyncHandler(async (req, res, next) => {
+const getAttendanceReport = asyncHandler(async (req, res, next) => {
   console.log("req", req.query);
 
   const {

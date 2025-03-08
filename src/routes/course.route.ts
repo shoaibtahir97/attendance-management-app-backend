@@ -1,7 +1,6 @@
 import { Router } from "express";
 import {
   createCourse,
-  deleteCourse,
   getCourseById,
   getCourses,
   getCoursesList,
@@ -17,7 +16,6 @@ router.route("/list").get(protect, getCoursesList);
 router
   .route("/:id")
   .get(protect, getCourseById)
-  .put(protect, admin, updateCourse)
-  .delete(protect, admin, deleteCourse);
+  .put(protect, admin, updateCourse);
 
 export default router;

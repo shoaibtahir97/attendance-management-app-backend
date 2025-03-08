@@ -1,20 +1,4 @@
-import { Document, Schema, Types, model } from "mongoose";
-
-interface IModules {
-  year: number;
-  subjects: Types.ObjectId[];
-  moduleLead: Types.ObjectId[];
-  groups: Types.ObjectId[];
-}
-interface ICourse extends Document {
-  code: string;
-  name: string;
-  cohortStartDate: Date;
-  cohortEndDate: Date;
-  modules: IModules[];
-  createdAt: Date;
-  updatedAt: Date;
-}
+import { Schema, model } from "mongoose";
 
 export const moduleEnum = {
   foundation: 0,
@@ -34,7 +18,7 @@ const moduleSchema = new Schema({
   groups: [{ type: Schema.Types.ObjectId, ref: "Group" }],
 });
 
-const courseSchema = new Schema<ICourse>(
+const courseSchema = new Schema(
   {
     code: { type: String },
     name: { type: String, required: true },
