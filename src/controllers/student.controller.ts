@@ -53,7 +53,13 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
       const group = groupName ? groupName.get("name") : null;
       const courseName = course ? course.get("name") : null;
       return {
-        ...student.toObject(),
+        _id: student._id,
+        studentId: student.studentId,
+        firstName: student.firstName,
+        lastName: student.lastName,
+        year: student.year,
+        isActive: student.isActive,
+        inActiveSince: student.inActiveSince,
         group,
         courseName,
       };
@@ -201,9 +207,17 @@ const toggleStudentStatus = asyncHandler(
   async (req, res, next): Promise<any> => {
     const { isActive } = req.body;
 
+    const updatedFields: any = { isActive };
+
+    if (!isActive) {
+      updatedFields.inActiveSince = new Date();
+    } else {
+      updatedFields.inActiveSince = null;
+    }
+
     const student = await Student.findOneAndUpdate(
       { _id: req.params.id },
-      { isActive },
+      { ...updatedFields },
       {
         new: true,
       }
