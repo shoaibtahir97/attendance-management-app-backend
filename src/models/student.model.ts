@@ -18,6 +18,7 @@ export interface IStudent extends Document {
   numOfWarningLettersIssued: Types.ObjectId[];
   notes: INote[];
   isActive: boolean;
+  inActiveSince: Date | null;
 }
 
 const studentSchema = new Schema<IStudent>(
@@ -30,7 +31,7 @@ const studentSchema = new Schema<IStudent>(
       type: String,
       required: true,
     },
-    studentId: { type: String },
+    studentId: { type: String, required: true, unique: true },
     DOB: { type: Date },
     gender: { type: String, required: true },
     phone: { type: String },
@@ -58,6 +59,7 @@ const studentSchema = new Schema<IStudent>(
     ],
     notes: [{ type: Schema.Types.ObjectId, ref: "Note" }],
     isActive: { type: Boolean, default: true },
+    inActiveSince: { type: Date, default: null },
   },
   { timestamps: true }
 );

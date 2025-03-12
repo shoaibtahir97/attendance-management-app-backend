@@ -268,7 +268,10 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
   for (const [index, group] of groups.entries()) {
     const groupId = group._id;
 
-    const students: IStudent[] = await Student.find({ group: groupId })
+    const students: IStudent[] = await Student.find({
+      group: groupId,
+      isActive: true,
+    })
       .populate({ path: "notes", model: "Note", select: "note" })
       .populate({
         path: "numOfWarningLettersIssued",
