@@ -1,4 +1,4 @@
-import { format } from "date-fns";
+import dayjs from "dayjs";
 import { Course } from "../models/course.model";
 import { Group } from "../models/group.model";
 import { Student } from "../models/student.model";
@@ -173,14 +173,14 @@ const updateCourse = asyncHandler(async (req, res, next): Promise<any> => {
 // @route GET /api/v1/groups/list
 // @access Private
 const getCoursesList = asyncHandler(async (req, res, next): Promise<any> => {
-  const courses = await Course.find({}, { name: 1, cohortStartDate: 1 });
-
+  const courses = await Course.find({}, { name: 1, intake: 1 });
   const response = courses.map((course) => {
     return {
       value: course?._id,
-      label: `${course?.name} - ${format(course.intake, "MMM yyyy")}`,
+      label: `${course?.name} - ${dayjs(course.intake).format("MMM YYYY")}`,
     };
   });
+
   res.json(new APIResponse(200, response));
 });
 
