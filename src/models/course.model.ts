@@ -24,23 +24,64 @@ export const moduleEnum = {
 };
 
 const moduleSchema = new Schema({
-  year: {
-    type: Number,
-    enum: Object.values(moduleEnum),
+  name: {
+    type: Schema.Types.ObjectId,
+    ref: "Subject",
     required: true,
   },
-  subjects: [{ type: Schema.Types.ObjectId, ref: "Subject", required: true }],
-  moduleLead: { type: Schema.Types.ObjectId, ref: "User", required: true },
-  groups: [{ type: Schema.Types.ObjectId, ref: "Group" }],
+  credits: {
+    type: Number,
+    required: true,
+  },
+  moduleLead: {
+    type: Schema.Types.ObjectId,
+    ref: "User",
+    required: true,
+  },
 });
 
-const courseSchema = new Schema<ICourse>(
+const semesterSchema = new Schema({
+  year: {
+    type: Number,
+    required: true,
+  },
+  semester: {
+    type: Number,
+    required: true,
+  },
+  startDate: {
+    type: Date,
+    required: true,
+  },
+  endDate: {
+    type: Date,
+    required: true,
+  },
+  modules: [moduleSchema],
+  breaks: [
+    {
+      startDate: {
+        type: Date,
+        required: true,
+      },
+      endDate: {
+        type: Date,
+        required: true,
+      },
+    },
+  ],
+});
+
+const courseSchema = new Schema(
   {
-    code: { type: String },
     name: { type: String, required: true },
-    cohortStartDate: { type: Date, required: true },
-    cohortEndDate: { type: Date },
-    modules: [moduleSchema],
+    intake: {
+      type: Date,
+      required: true,
+    },
+    type: { type: String, required: true, enum: ["BSc", "HND"] },
+    duration: { type: Number, required: true },
+    semesters: [semesterSchema],
   },
   { timestamps: true }
 );
