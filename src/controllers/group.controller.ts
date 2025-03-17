@@ -1,5 +1,7 @@
+import dayjs from "dayjs";
 import { Course } from "../models/course.model";
 import { Group } from "../models/group.model";
+import { Student } from "../models/student.model";
 import { APIResponse } from "../utils/APIResponse";
 import { asyncHandler } from "../utils/asyncHandler";
 
@@ -70,12 +72,16 @@ const getGroups = asyncHandler(async (req, res, next): Promise<any> => {
     groups.map(async (group) => {
       const course = await Course.findById(group?.course, {
         name: 1,
-        cohortStartDate: 1,
+        intake: 1,
       }).exec();
+      const students = await Student.collection.countDocuments({
+        group: group._id,
+      });
       return {
-        ...group.toObject(),
-        course: course?.name,
-        cohort: course?.cohortStartDate,
+        _id: group._id,
+        name: group.name,
+        students,
+        course: `${course?.name} - ${dayjs(course?.intake).format("MMM YYYY")}`,
       };
     })
   );
