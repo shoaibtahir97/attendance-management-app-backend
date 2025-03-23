@@ -119,7 +119,7 @@ const createCourse = asyncHandler(async (req, res): Promise<any> => {
 
   // Create the course
   const course = await Course.create({
-    name: name.toLowerCase(),
+    name: name,
     intake: new Date(intake),
     type,
     duration,
