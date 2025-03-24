@@ -7,6 +7,7 @@ import { Course } from "../../models/course.model";
 import { Group } from "../../models/group.model";
 import { IStudent, Student } from "../../models/student.model";
 import { asyncHandler } from "../../utils/asyncHandler";
+import { getWeekNumber } from "../../utils/formatDateTime";
 
 interface AttendanceAccumulator {
   [key: `week${number}`]: number;
@@ -14,6 +15,7 @@ interface AttendanceAccumulator {
 
 const getCourseReport = asyncHandler(async (req, res, next) => {
   const { group: groupId } = req.query;
+
   if (!groupId) {
     res.status(400);
     throw new Error("Group is required");
@@ -33,15 +35,6 @@ const getCourseReport = asyncHandler(async (req, res, next) => {
   const attendanceRecords: IAttendance[] = await Attendance.find({
     group: groupId,
   }).lean();
-
-  function getWeekNumber(date: Date, startDate: Date): number {
-    const start = new Date(startDate).getTime(); // Convert startDate to timestamp
-    const currentDate = new Date(date).getTime(); // Convert date to timestamp
-    const diffInDays = Math.floor(
-      (currentDate - start) / (1000 * 60 * 60 * 24)
-    ); // Calculate difference in days
-    return Math.floor(diffInDays / 7) + 1; // Calculate week number
-  }
 
   const studentAttendance = students.map((student: IStudent) => {
     return {
@@ -269,144 +262,275 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
 
   worksheet.mergeCells("A1:E1");
 
-  for (const [index, group] of groups.entries()) {
-    const groupId = group._id;
-
-    const students: IStudent[] = await Student.find({
-      group: groupId,
-      isActive: true,
+  const students: IStudent[] = await Student.find({
+    courseName: courseId,
+    isActive: true,
+  })
+    .populate({ path: "notes", model: "Note", select: "note createdAt" })
+    .populate({
+      path: "numOfWarningLettersIssued",
+      model: "WarningLetter",
+      select: "type",
     })
-      .populate({ path: "notes", model: "Note", select: "note createdAt" })
-      .populate({
-        path: "numOfWarningLettersIssued",
-        model: "WarningLetter",
-        select: "type",
-      })
-      .lean();
+    .lean();
 
-    const attendanceRecords: IAttendance[] = await Attendance.find({
-      group: groupId,
-    }).lean();
+  const attendanceRecords: IAttendance[] = await Attendance.find({}).lean();
 
-    function getWeekNumber(date: Date, startDate: Date): number {
-      const start = new Date(startDate).getTime();
-      const currentDate = new Date(date).getTime();
-      const diffInDays = Math.floor(
-        (currentDate - start) / (1000 * 60 * 60 * 24)
-      );
-      return Math.floor(diffInDays / 7) + 1;
-    }
+  const attendanceMap = new Map<string, IAttendance[]>();
+  attendanceRecords.forEach((record) => {
+    record.records.forEach((attendance) => {
+      const studentId = attendance.studentId.toString();
+      if (!attendanceMap.has(studentId)) {
+        attendanceMap.set(studentId, []);
+      }
+      attendanceMap.get(studentId)?.push(record);
+    });
+  });
+  console.log("students", students);
+  const studentAttendance = students.map((student) => {
+    const studentId = student._id.toString();
+    const records = attendanceMap.get(studentId) || [];
 
-    const studentAttendance = students.map((student: IStudent) => ({
-      student_id: student._id,
-      studentId: student.studentId,
-      studentFirstName: student.firstName,
-      studentLastName: student.lastName,
-      weeklyAttendance: Array(12)
-        .fill(0)
-        .map(() => ({ present: 0, total: 0 })),
-      overallAttendance: { present: 0, total: 0 },
-      comments:
-        student.notes && student.notes.length > 0
-          ? student.notes.reduce(
-              (acc, note) =>
-                acc +
-                `${note.note}[${dayjs(note.createdAt).format("DD MMM YYYY, HH:mm")}], `,
-              ""
-            )
-          : "",
-      intervention1:
-        student.numOfWarningLettersIssued.length >= 1
-          ? "1st Warning Letter"
-          : undefined,
-      intervention2:
-        student.numOfWarningLettersIssued.length >= 2
-          ? "2nd Warning Letter"
-          : undefined,
-      intervention3:
-        student.numOfWarningLettersIssued.length >= 3
-          ? "3rd Warning Letter"
-          : undefined,
-    }));
+    const weeklyAttendance = Array(12)
+      .fill(0)
+      .map(() => ({ present: 0, total: 0 }));
 
-    const cohortStartDate = new Date(course.cohortStartDate);
+    let overallAttendance = { present: 0, total: 0 };
 
-    attendanceRecords.forEach((record) => {
-      const weekNumber = getWeekNumber(record.date, cohortStartDate);
+    records.forEach((record) => {
+      const weekNumber = getWeekNumber(record.date, course.cohortStartDate);
       if (weekNumber < 1 || weekNumber > 12) return;
 
-      record.records.forEach((attendance) => {
-        const student: any = studentAttendance.find(
-          (s) => s.student_id.toString() === attendance.studentId.toString()
-        );
+      const attendance = record.records.find(
+        (r) => r.studentId.toString() === studentId
+      );
+      if (attendance) {
+        const weekIndex = weekNumber - 1;
 
-        if (student) {
-          student.weeklyAttendance[weekNumber - 1].total++;
-          student.overallAttendance.total++;
-          if (attendance.status === "present") {
-            student.weeklyAttendance[weekNumber - 1].present++;
-            student.overallAttendance.present++;
-          }
-          if (attendance.reason)
-            student.comments += `${student.comments ? ",\n" : ""} ${attendance.reason}[${dayjs(record.date).format("DD MMM YYYY, HH:mm")}]`;
+        if (!weeklyAttendance[weekIndex]) {
+          console.warn(`Skipping record with invalid week index: ${weekIndex}`);
+          return;
         }
-      });
+
+        weeklyAttendance[weekIndex].total++;
+        overallAttendance.total++;
+
+        if (attendance.status === "present") {
+          weeklyAttendance[weekIndex].present++;
+          overallAttendance.present++;
+        }
+      }
     });
 
-    const reportData = studentAttendance.map((student) => ({
+    return {
       studentId: student.studentId,
-      studentFirstName: student.studentFirstName,
-      studentLastName: student.studentLastName,
-      weeklyAttendance: student.weeklyAttendance.map((week) => ({
+      group: student.group,
+      studentName: `${student.firstName} ${student.lastName}`,
+      weeklyAttendance: weeklyAttendance.map((week) => ({
         percentage:
           week.total > 0
             ? ((week.present / week.total) * 100).toFixed(2)
             : "0.00",
       })),
       overallAttendance: Number(
-        (
-          (student.overallAttendance.present /
-            student.overallAttendance.total) *
-          100
-        ).toFixed(2)
+        ((overallAttendance.present / overallAttendance.total) * 100).toFixed(2)
       ),
-      comments: student.comments,
-      intervention1: student.intervention1,
-      intervention2: student.intervention2,
-      intervention3: student.intervention3,
-    }));
+      comments:
+        student.notes?.reduce(
+          (acc, note) =>
+            acc +
+            `${note.note}[${dayjs(note.createdAt).format("DD MMM YYYY, HH:mm")}], `,
+          ""
+        ) || "",
+      interventions: [
+        student.numOfWarningLettersIssued.length >= 1
+          ? "1st Warning Letter"
+          : null,
+        student.numOfWarningLettersIssued.length >= 2
+          ? "2nd Warning Letter"
+          : null,
+        student.numOfWarningLettersIssued.length >= 3
+          ? "3rd Warning Letter"
+          : null,
+      ].filter(Boolean),
+    };
+  });
 
+  const groupAttendanceMap = new Map<string, typeof studentAttendance>();
+  studentAttendance.forEach((student) => {
+    const groupId = student.group.toString();
+
+    if (!groupAttendanceMap.has(groupId)) {
+      groupAttendanceMap.set(groupId, []);
+    }
+    groupAttendanceMap.get(groupId)?.push(student);
+  });
+
+  // Add data to the worksheet grouped by group
+  groups.forEach((group) => {
+    const groupId = group._id.toString();
+    const studentsInGroup = groupAttendanceMap.get(groupId) || [];
     // Add group name row
-    const groupRow = worksheet.addRow([`Group: ${group.name}`]);
-    groupRow.eachCell((cell) => (cell.font = { bold: true }));
+    worksheet.addRow([`Group: ${group.name}`]).eachCell((cell) => {
+      cell.font = { bold: true };
+    });
 
     // Add rows for each student in the group
-    reportData.forEach((data) => {
+    studentsInGroup.forEach((student) => {
       worksheet.addRow({
-        studentId: data.studentId,
-        studentName: `${data.studentFirstName} ${data.studentLastName}`,
-        ...data.weeklyAttendance.reduce<AttendanceAccumulator>(
+        studentId: student.studentId,
+        studentName: student.studentName,
+        ...student.weeklyAttendance.reduce(
           (acc, week, index) => {
             acc[`week${index + 1}`] = Number(week.percentage);
             return acc;
           },
-          {}
+          {} as Record<string, number>
         ),
-        overallAttendance: isNaN(data.overallAttendance)
+        overallAttendance: isNaN(student.overallAttendance)
           ? 0
-          : data.overallAttendance,
-        comments: data.comments,
-        intervention1: data.intervention1,
-        intervention2: data.intervention2,
-        intervention3: data.intervention3,
+          : student.overallAttendance,
+        comments: student.comments,
+        intervention1: student.interventions[0] || "",
+        intervention2: student.interventions[1] || "",
+        intervention3: student.interventions[2] || "",
       });
     });
 
     // Add an empty row after each group's data
     worksheet.addRow([]);
-  }
+  });
+
+  // for (const [index, group] of groups.entries()) {
+  //   const groupId = group._id;
+
+  //   const students: IStudent[] = await Student.find({
+  //     group: groupId,
+  //     isActive: true,
+  //   })
+  //     .populate({ path: "notes", model: "Note", select: "note createdAt" })
+  //     .populate({
+  //       path: "numOfWarningLettersIssued",
+  //       model: "WarningLetter",
+  //       select: "type",
+  //     })
+  //     .lean();
+
+  //   const attendanceRecords: IAttendance[] = await Attendance.find({
+  //     group: groupId,
+  //   }).lean();
+
+  //   const studentAttendance = students.map((student: IStudent) => ({
+  //     student_id: student._id,
+  //     studentId: student.studentId,
+  //     studentFirstName: student.firstName,
+  //     studentLastName: student.lastName,
+  //     weeklyAttendance: Array(12)
+  //       .fill(0)
+  //       .map(() => ({ present: 0, total: 0 })),
+  //     overallAttendance: { present: 0, total: 0 },
+  //     comments:
+  //       student.notes && student.notes.length > 0
+  //         ? student.notes.reduce(
+  //             (acc, note) =>
+  //               acc +
+  //               `${note.note}[${dayjs(note.createdAt).format("DD MMM YYYY, HH:mm")}], `,
+  //             ""
+  //           )
+  //         : "",
+  //     intervention1:
+  //       student.numOfWarningLettersIssued.length >= 1
+  //         ? "1st Warning Letter"
+  //         : undefined,
+  //     intervention2:
+  //       student.numOfWarningLettersIssued.length >= 2
+  //         ? "2nd Warning Letter"
+  //         : undefined,
+  //     intervention3:
+  //       student.numOfWarningLettersIssued.length >= 3
+  //         ? "3rd Warning Letter"
+  //         : undefined,
+  //   }));
+
+  //   const cohortStartDate = new Date(course.cohortStartDate);
+
+  //   attendanceRecords.forEach((record) => {
+  //     const weekNumber = getWeekNumber(record.date, cohortStartDate);
+  //     if (weekNumber < 1 || weekNumber > 12) return;
+
+  //     record.records.forEach((attendance) => {
+  //       const student: any = studentAttendance.find(
+  //         (s) => s.student_id.toString() === attendance.studentId.toString()
+  //       );
+
+  //       if (student) {
+  //         student.weeklyAttendance[weekNumber - 1].total++;
+  //         student.overallAttendance.total++;
+  //         if (attendance.status === "present") {
+  //           student.weeklyAttendance[weekNumber - 1].present++;
+  //           student.overallAttendance.present++;
+  //         }
+  //         if (attendance.reason)
+  //           student.comments += `${student.comments ? ",\n" : ""} ${attendance.reason}[${dayjs(record.date).format("DD MMM YYYY, HH:mm")}]`;
+  //       }
+  //     });
+  //   });
+
+  //   const reportData = studentAttendance.map((student) => ({
+  //     studentId: student.studentId,
+  //     studentFirstName: student.studentFirstName,
+  //     studentLastName: student.studentLastName,
+  //     weeklyAttendance: student.weeklyAttendance.map((week) => ({
+  //       percentage:
+  //         week.total > 0
+  //           ? ((week.present / week.total) * 100).toFixed(2)
+  //           : "0.00",
+  //     })),
+  //     overallAttendance: Number(
+  //       (
+  //         (student.overallAttendance.present /
+  //           student.overallAttendance.total) *
+  //         100
+  //       ).toFixed(2)
+  //     ),
+  //     comments: student.comments,
+  //     intervention1: student.intervention1,
+  //     intervention2: student.intervention2,
+  //     intervention3: student.intervention3,
+  //   }));
+
+  //   // Add group name row
+  //   const groupRow = worksheet.addRow([`Group: ${group.name}`]);
+  //   groupRow.eachCell((cell) => (cell.font = { bold: true }));
+
+  //   // Add rows for each student in the group
+  //   reportData.forEach((data) => {
+  //     worksheet.addRow({
+  //       studentId: data.studentId,
+  //       studentName: `${data.studentFirstName} ${data.studentLastName}`,
+  //       ...data.weeklyAttendance.reduce<AttendanceAccumulator>(
+  //         (acc, week, index) => {
+  //           acc[`week${index + 1}`] = Number(week.percentage);
+  //           return acc;
+  //         },
+  //         {}
+  //       ),
+  //       overallAttendance: isNaN(data.overallAttendance)
+  //         ? 0
+  //         : data.overallAttendance,
+  //       comments: data.comments,
+  //       intervention1: data.intervention1,
+  //       intervention2: data.intervention2,
+  //       intervention3: data.intervention3,
+  //     });
+  //   });
+
+  //   // Add an empty row after each group's data
+  //   worksheet.addRow([]);
+  // }
 
   // Set response headers
+
   res.setHeader(
     "Content-Type",
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -453,14 +577,6 @@ const getCourseWithSubjectReport = asyncHandler(async (req, res, next) => {
       .lean();
 
     // Function to calculate week number
-    function getWeekNumber(date: Date, startDate: Date): number {
-      const start = new Date(startDate).getTime();
-      const currentDate = new Date(date).getTime();
-      const diffInDays = Math.floor(
-        (currentDate - start) / (1000 * 60 * 60 * 24)
-      );
-      return Math.floor(diffInDays / 7) + 1;
-    }
 
     // Initialize subject attendance data
     const subjectAttendance: Record<string, any> = {};
