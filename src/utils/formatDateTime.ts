@@ -22,4 +22,11 @@ const convertExcelTime = (excelTime: number): string => {
   return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`; // Format to HH:mm
 };
 
-export { parseExcelDate, convertExcelTime };
+function getWeekNumber(date: Date, startDate: Date): number {
+  const start = new Date(startDate).getTime();
+  const currentDate = new Date(date).getTime();
+  const diffInDays = Math.floor((currentDate - start) / (1000 * 60 * 60 * 24));
+  return Math.floor(diffInDays / 7) + 1;
+}
+
+export { convertExcelTime, getWeekNumber, parseExcelDate };
