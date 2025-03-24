@@ -1,4 +1,5 @@
 import { format } from "date-fns";
+import dayjs from "dayjs";
 import ExcelJS, { Anchor } from "exceljs";
 import path from "path";
 import { Attendance, IAttendance } from "../../models/attendance.model";
@@ -213,6 +214,9 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
     });
 
   worksheet.addRow([]);
+  worksheet.addRow([`Foundation Year: First Semester`]).eachCell((cell) => {
+    cell.font = { bold: true };
+  });
   worksheet.addRow([]);
   worksheet.addRow([]);
 
@@ -272,7 +276,7 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
       group: groupId,
       isActive: true,
     })
-      .populate({ path: "notes", model: "Note", select: "note" })
+      .populate({ path: "notes", model: "Note", select: "note createdAt" })
       .populate({
         path: "numOfWarningLettersIssued",
         model: "WarningLetter",
@@ -304,7 +308,12 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
       overallAttendance: { present: 0, total: 0 },
       comments:
         student.notes && student.notes.length > 0
-          ? student.notes.reduce((acc, note) => acc + `${note.note}, `, "")
+          ? student.notes.reduce(
+              (acc, note) =>
+                acc +
+                `${note.note}[${dayjs(note.createdAt).format("DD MMM YYYY, HH:mm")}], `,
+              ""
+            )
           : "",
       intervention1:
         student.numOfWarningLettersIssued.length >= 1
@@ -339,7 +348,7 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
             student.overallAttendance.present++;
           }
           if (attendance.reason)
-            student.comments += `${student.comments ? ",\n" : ""}${attendance.reason}`;
+            student.comments += `${student.comments ? ",\n" : ""} ${attendance.reason}[${dayjs(record.date).format("DD MMM YYYY, HH:mm")}]`;
         }
       });
     });
@@ -545,6 +554,7 @@ const getCourseWithSubjectReport = asyncHandler(async (req, res, next) => {
   await workbook.xlsx.write(res);
   res.end();
 });
+
 export {
   getCourseReport,
   getCourseWithGroupsReport,
