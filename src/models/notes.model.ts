@@ -6,6 +6,7 @@ export interface INote extends Document {
   noteAttachment: string;
   createdBy: Types.ObjectId | IUser;
   createdAt: Date;
+  updatedAt: Date;
 }
 
 const noteSchema = new Schema<INote>(
