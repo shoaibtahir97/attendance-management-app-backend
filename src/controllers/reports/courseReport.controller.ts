@@ -291,7 +291,6 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
       attendanceMap.get(studentId)?.push(record);
     });
   });
-  console.log("students", students);
   const studentAttendance = students.map((student) => {
     const studentId = student._id.toString();
     const records = attendanceMap.get(studentId) || [];

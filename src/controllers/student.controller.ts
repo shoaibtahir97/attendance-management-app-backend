@@ -301,7 +301,6 @@ const registerBulkStudents = asyncHandler(
           ["Cohort Date"]: cohortDate,
           Year: year,
         } = student;
-        console.log("student", student);
 
         if (
           [
@@ -531,8 +530,6 @@ async function moveStudentsToNextSemesterOrYear() {
       await student.save();
     }
   }
-
-  console.log("Students moved to the next semester or year successfully.");
 }
 
 export {
