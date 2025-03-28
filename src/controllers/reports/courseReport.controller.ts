@@ -30,7 +30,7 @@ const getCourseReport = asyncHandler(async (req, res, next) => {
     .lean();
 
   const group = await Group.findById(groupId).lean();
-  const course = await Course.findById(group?.course);
+  const course: any = await Course.findById(group?.course);
 
   const attendanceRecords: IAttendance[] = await Attendance.find({
     group: groupId,
@@ -55,7 +55,9 @@ const getCourseReport = asyncHandler(async (req, res, next) => {
     };
   });
 
-  const cohortStartDate = new Date(course?.semesters[0]?.startDate!);
+  const cohortStartDate = new Date(
+    course?.semesters[0]?.startDate! ?? course.cohortStartDate
+  );
 
   attendanceRecords.forEach((record) => {
     const weekNumber = getWeekNumber(record.date, cohortStartDate);
@@ -167,7 +169,7 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
     throw new Error("Course ID is required");
   }
 
-  const course = await Course.findById(courseId).lean();
+  const course: any = await Course.findById(courseId).lean();
   if (!course) {
     res.status(404);
     throw new Error("Course not found");
@@ -228,7 +230,10 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
   }
 
   const weekHeaders = Array.from({ length: 12 }, (_, i) => {
-    const weekDates = getWeekDates(course?.semesters[0]?.startDate!, i + 1);
+    const weekDates = getWeekDates(
+      course?.semesters[0]?.startDate ?? course?.cohortStartDate,
+      i + 1
+    );
     return `Week ${i + 1} (${weekDates.start} To ${weekDates.end})`;
   });
 
@@ -300,7 +305,7 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
     records.forEach((record) => {
       const weekNumber = getWeekNumber(
         record.date,
-        course?.semesters[0]?.startDate!
+        course?.semesters[0]?.startDate ?? course?.cohortStartDate
       );
       if (weekNumber < 1 || weekNumber > 12) return;
 
@@ -557,7 +562,7 @@ const getCourseWithSubjectReport = asyncHandler(async (req, res, next) => {
   }
 
   // Fetch the course and all groups associated with it
-  const course = await Course.findById(courseId).lean();
+  const course: any = await Course.findById(courseId).lean();
   if (!course) {
     res.status(404);
     throw new Error("Course not found");
@@ -587,7 +592,7 @@ const getCourseWithSubjectReport = asyncHandler(async (req, res, next) => {
     attendanceRecords.forEach((record: any) => {
       const weekNumber = getWeekNumber(
         record.date,
-        new Date(course?.semesters[0]?.startDate!)
+        new Date(course?.semesters[0]?.startDate ?? course?.cohortStartDate)
       );
       if (weekNumber < 1 || weekNumber > 12) return; // Ignore records outside the 12-week period
 
