@@ -360,7 +360,7 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
 
   res.setHeader(
     "Content-Disposition",
-    `attachment; filename=${studentReport[0].studentName}.xlsx`
+    `attachment; filename=${studentReport[0]?.studentName}.xlsx`
   );
 
   // Stream the workbook to the client
