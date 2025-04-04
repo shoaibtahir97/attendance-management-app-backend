@@ -154,7 +154,7 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
   for (const student of studentReport) {
     const worksheet = workbook.addWorksheet(student.studentName);
 
-    // STUDENT INFO SECTION
+    // Add student info with background
     worksheet.addRow(["Student Information"]).eachCell((c) => {
       c.fill = {
         type: "pattern",
@@ -184,11 +184,10 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
       });
     });
 
-    worksheet.addRow([]);
+    worksheet.addRow([]); // Empty row
 
-    // ATTENDANCE DATA SECTION
     for (const att of student.attendance) {
-      // Semester header
+      // Add semester info with background
       worksheet
         .addRow([
           `Semester ${att._id.semester}, Year ${att._id.year}`,
@@ -204,81 +203,18 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
           c.font = { bold: true };
         });
 
-      worksheet.addRow([]);
+      worksheet.addRow([]); // Empty row
 
-      // Get date range
-      const dates = eachDayOfInterval({
-        start: new Date(att._id.startDate),
-        end:
-          differenceInDays(endOfDay(new Date()), new Date(att._id.endDate)) <= 0
-            ? endOfDay(new Date())
-            : new Date(att._id.endDate),
-      });
-
-      // CREATE HEADER ROW
-      const header = worksheet.addRow([
-        "Subject",
-        ...dates.map(() => ""), // Empty placeholders for dates
-        "Total Present",
-        "Total Absent",
-        "Percentage",
-      ]);
-
-      // Apply rich text formatting to date cells
-      dates.forEach((date, index) => {
-        const cell = header.getCell(index + 2); // +2 because of 1-based index and subject column
-
-        cell.value = {
-          richText: [
-            {
-              text: `${format(date, "EEE")}\n`,
-              font: {
-                bold: true,
-                color: { argb: colors.dayHeader },
-              },
-            },
-            {
-              text: format(date, "MMM dd"),
-              font: {
-                color: { argb: "FF000000" },
-              },
-            },
-          ],
-        };
-      });
-
-      // Style the entire header row
-      header.eachCell((cell, colNumber) => {
-        cell.alignment = {
-          horizontal: "center",
-          vertical: "bottom",
-          wrapText: true,
-        };
-        cell.font = {
-          name: "Arial",
-        };
-        cell.fill = {
-          type: "pattern",
-          pattern: "solid",
-          fgColor: { argb: colors.subjectHeader },
-        };
-        cell.border = {
-          top: { style: "thin" },
-          left: { style: "thin" },
-          bottom: { style: "thin" },
-          right: { style: "thin" },
-        };
-
-        // Style the first and last columns differently if needed
-        if (colNumber === 1 || colNumber > dates.length + 1) {
-          cell.font = { bold: true };
-        }
-      });
-
-      header.height = 30;
-
-      // ADD SUBJECT DATA ROWS
       for (const subjectAtt of att.subjects) {
+        const dates = eachDayOfInterval({
+          start: new Date(att._id.startDate),
+          end:
+            differenceInDays(endOfDay(new Date()), new Date(att._id.endDate)) <=
+            0
+              ? endOfDay(new Date())
+              : new Date(att._id.endDate),
+        }).map((date) => format(date, "yyyy-MM-dd"));
+
         const attendanceMap = new Map();
         subjectAtt.statusList.forEach(
           (status: { date: Date; status: string }) => {
@@ -287,32 +223,65 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
           }
         );
 
+        // Create header row with dates
+        const headerRow = ["Subject"];
+        dates.forEach((date) => {
+          headerRow.push(
+            `${format(new Date(date), "EEE")} \n ${format(new Date(date), "MMM dd")}`
+          );
+        });
+        headerRow.push("Total Present", "Total Absent", "Percentage");
+
+        // Add header row with styling
+        worksheet.addRow(headerRow).eachCell((c) => {
+          c.fill = {
+            type: "pattern",
+            pattern: "solid",
+            fgColor: { argb: colors.subjectHeader },
+          };
+          c.font = { bold: true };
+          c.alignment = { horizontal: "center", vertical: "middle" };
+          c.border = {
+            top: { style: "thin" },
+            left: { style: "thin" },
+            bottom: { style: "thin" },
+            right: { style: "thin" },
+          };
+        });
+
+        // Create data row with attendance
         const dataRow = [subjectAtt.subject];
         dates.forEach((date) => {
-          const dateKey = format(date, "yyyy-MM-dd");
-          dataRow.push(attendanceMap.get(dateKey) || "-");
+          const status = attendanceMap.get(date);
+          dataRow.push(status || "-");
         });
 
         // Calculate totals
-        const totalPresent = subjectAtt.statusList.filter(
-          (s: { date: Date; status: string }) => s.status === "present"
-        ).length;
-        const totalAbsent = subjectAtt.statusList.filter(
-          (s: { date: Date; status: string }) => s.status !== "present"
-        ).length;
-        const percentage = (totalPresent / (totalPresent + totalAbsent)) * 100;
+        const totalPresent = subjectAtt.statusList.reduce(
+          (acc: number, cur: { date: Date; status: string }) => {
+            return cur.status === "present" ? acc + 1 : acc;
+          },
+          0
+        );
 
-        dataRow.push(totalPresent, totalAbsent, `${percentage.toFixed(2)}%`);
+        const totalAbsent = subjectAtt.statusList.reduce(
+          (acc: number, cur: { date: Date; status: string }) => {
+            return cur.status !== "present" ? acc + 1 : acc;
+          },
+          0
+        );
 
-        // Add data row with styling
-        const row = worksheet.addRow(dataRow);
-        row.eachCell((cell, colNumber) => {
-          cell.alignment = {
-            horizontal: "center",
-            vertical: "middle",
-            wrapText: true,
-          };
-          cell.border = {
+        const percentage =
+          ((totalPresent / (totalPresent + totalAbsent)) * 100).toFixed(2) +
+          "%";
+
+        dataRow.push(totalPresent, totalAbsent, percentage);
+
+        // Add data row with conditional formatting
+        const dataRowObj = worksheet.addRow(dataRow);
+        dataRowObj.eachCell((c, colNumber) => {
+          c.alignment = { horizontal: "center", vertical: "middle" };
+          c.border = {
             top: { style: "thin" },
             left: { style: "thin" },
             bottom: { style: "thin" },
@@ -320,17 +289,17 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
           };
 
           if (colNumber === 1) {
-            cell.fill = {
+            c.fill = {
               type: "pattern",
               pattern: "solid",
               fgColor: { argb: colors.subjectHeader },
             };
-            cell.font = { bold: true };
-            cell.alignment = { horizontal: "left" };
+            c.font = { bold: true };
+            c.alignment = { horizontal: "left" };
           } else if (colNumber > 1 && colNumber <= dates.length + 1) {
             // Attendance cells
-            const status = cell.value?.toString();
-            cell.fill = {
+            const status = c.value?.toString();
+            c.fill = {
               type: "pattern",
               pattern: "solid",
               fgColor: {
@@ -342,29 +311,31 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
                       : colors.noDataCell,
               },
             };
-          } else {
+          } else if (colNumber > dates.length + 1) {
             // Total cells
-            cell.fill = {
+            c.fill = {
               type: "pattern",
               pattern: "solid",
               fgColor: { argb: colors.totalsRow },
             };
-            cell.font = { bold: true };
+            c.font = { bold: true };
           }
         });
+
+        worksheet.addRow([]); // Empty row between subjects
       }
-
-      worksheet.addRow([]);
-
-      // Set column widths
-      worksheet.columns = [
-        { key: "subject", width: 30 },
-        ...dates.map(() => ({ width: 10 })),
-        { key: "present", width: 12 },
-        { key: "absent", width: 12 },
-        { key: "percentage", width: 12 },
-      ];
     }
+
+    // Auto-fit columns with minimum width
+    worksheet.columns.forEach((column) => {
+      const lengths = column?.values?.map((v) =>
+        v ? v.toString().length : 0
+      ) as number[];
+      const maxLength = Math.max(
+        ...lengths.filter((v) => typeof v === "number")
+      );
+      column.width = Math.min(Math.max(maxLength + 2, 10), 30);
+    });
   }
 
   res.setHeader(
