@@ -68,6 +68,10 @@ const semesterSchema = new Schema({
         type: Date,
         required: true,
       },
+      reason: {
+        type: String,
+        required: true,
+      },
     },
   ],
 });

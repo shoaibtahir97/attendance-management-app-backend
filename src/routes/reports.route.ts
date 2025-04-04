@@ -11,6 +11,7 @@ import {
   getCourseWithGroupsReport,
   getCourseWithSubjectReport,
 } from "../controllers/reports/courseReport.controller";
+import { getStudentReport } from "../controllers/reports/studentReport.controller";
 import {
   downloadWarningLetterReportPdf,
   getWarningLetterReport,
@@ -42,5 +43,7 @@ router.route("/warningletter").get(protect, getWarningLetterReport);
 router
   .route("/warningletter/download")
   .get(protect, downloadWarningLetterReportPdf);
+
+router.route("/student").get(protect, getStudentReport);
 
 export default router;
