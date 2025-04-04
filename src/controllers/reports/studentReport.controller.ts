@@ -4,7 +4,8 @@ import {
   endOfDay,
   format,
 } from "date-fns";
-import ExcelJs from "exceljs";
+import ExcelJs, { Anchor } from "exceljs";
+import path from "path";
 import { Student } from "../../models/student.model";
 import { asyncHandler } from "../../utils/asyncHandler";
 
@@ -153,6 +154,24 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
 
   for (const student of studentReport) {
     const worksheet = workbook.addWorksheet(student.studentName);
+
+    const imagePath = path.join(
+      __dirname,
+      "../../../../public",
+      "temp",
+      "scl_logo_ai.png"
+    );
+
+    const logoId = workbook.addImage({
+      filename: imagePath,
+      extension: "png",
+    });
+
+    // Insert the image spanning up to column 5
+    worksheet.addImage(logoId, {
+      tl: { col: 0.5, row: 0.5 } as Anchor,
+      br: { col: 5.5, row: 3 } as Anchor,
+    });
 
     // Add student info with background
     worksheet.addRow(["Student Information"]).eachCell((c) => {
