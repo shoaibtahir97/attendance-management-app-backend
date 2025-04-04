@@ -224,16 +224,43 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
 
       worksheet.addRow([]); // Empty row
 
-      for (const subjectAtt of att.subjects) {
-        const dates = eachDayOfInterval({
-          start: new Date(att._id.startDate),
-          end:
-            differenceInDays(endOfDay(new Date()), new Date(att._id.endDate)) <=
-            0
-              ? endOfDay(new Date())
-              : new Date(att._id.endDate),
-        }).map((date) => format(date, "yyyy-MM-dd"));
+      // First collect all dates across all subjects in this semester
+      const allDates = eachDayOfInterval({
+        start: new Date(att._id.startDate),
+        end:
+          differenceInDays(endOfDay(new Date()), new Date(att._id.endDate)) <= 0
+            ? endOfDay(new Date())
+            : new Date(att._id.endDate),
+      }).map((date) => format(date, "yyyy-MM-dd"));
 
+      // Create a single header row with dates for all subjects
+      const headerRow = ["Subject"];
+      allDates.forEach((date) => {
+        headerRow.push(
+          `${format(new Date(date), "EEE")} \n ${format(new Date(date), "MMM dd")}`
+        );
+      });
+      headerRow.push("Total Present", "Total Absent", "Percentage");
+
+      // Add the single header row with styling
+      worksheet.addRow(headerRow).eachCell((c) => {
+        c.fill = {
+          type: "pattern",
+          pattern: "solid",
+          fgColor: { argb: colors.subjectHeader },
+        };
+        c.font = { bold: true };
+        c.alignment = { horizontal: "center", vertical: "middle" };
+        c.border = {
+          top: { style: "thin" },
+          left: { style: "thin" },
+          bottom: { style: "thin" },
+          right: { style: "thin" },
+        };
+      });
+
+      // Now process each subject
+      for (const subjectAtt of att.subjects) {
         const attendanceMap = new Map();
         subjectAtt.statusList.forEach(
           (status: { date: Date; status: string }) => {
@@ -242,35 +269,9 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
           }
         );
 
-        // Create header row with dates
-        const headerRow = ["Subject"];
-        dates.forEach((date) => {
-          headerRow.push(
-            `${format(new Date(date), "EEE")} \n ${format(new Date(date), "MMM dd")}`
-          );
-        });
-        headerRow.push("Total Present", "Total Absent", "Percentage");
-
-        // Add header row with styling
-        worksheet.addRow(headerRow).eachCell((c) => {
-          c.fill = {
-            type: "pattern",
-            pattern: "solid",
-            fgColor: { argb: colors.subjectHeader },
-          };
-          c.font = { bold: true };
-          c.alignment = { horizontal: "center", vertical: "middle" };
-          c.border = {
-            top: { style: "thin" },
-            left: { style: "thin" },
-            bottom: { style: "thin" },
-            right: { style: "thin" },
-          };
-        });
-
         // Create data row with attendance
         const dataRow = [subjectAtt.subject];
-        dates.forEach((date) => {
+        allDates.forEach((date) => {
           const status = attendanceMap.get(date);
           dataRow.push(status || "-");
         });
@@ -315,7 +316,7 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
             };
             c.font = { bold: true };
             c.alignment = { horizontal: "left" };
-          } else if (colNumber > 1 && colNumber <= dates.length + 1) {
+          } else if (colNumber > 1 && colNumber <= allDates.length + 1) {
             // Attendance cells
             const status = c.value?.toString();
             c.fill = {
@@ -330,7 +331,7 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
                       : colors.noDataCell,
               },
             };
-          } else if (colNumber > dates.length + 1) {
+          } else if (colNumber > allDates.length + 1) {
             // Total cells
             c.fill = {
               type: "pattern",
@@ -340,9 +341,9 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
             c.font = { bold: true };
           }
         });
-
-        worksheet.addRow([]); // Empty row between subjects
       }
+
+      worksheet.addRow([]); // Empty row between semesters
     }
 
     // Auto-fit columns with minimum width
