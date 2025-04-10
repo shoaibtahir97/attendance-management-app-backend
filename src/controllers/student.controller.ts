@@ -455,82 +455,82 @@ const deleteStudent = asyncHandler(async (req, res, next) => {
   res.json(new APIResponse(200, null, "Students deleted successfully"));
 });
 
-async function moveStudentsToNextSemesterOrYear() {
-  const currentDate = new Date();
+// async function moveStudentsToNextSemesterOrYear() {
+//   const currentDate = new Date();
 
-  // Find all active students
-  const students = await Student.find({ status: "active" }).populate({
-    path: "courseName",
-    model: "Course",
-    select: "name",
-  });
+//   // Find all active students
+//   const students = await Student.find({ status: "active" }).populate({
+//     path: "courseName",
+//     model: "Course",
+//     select: "name",
+//   });
 
-  for (const student of students) {
-    const course: any = student.courseName;
+//   for (const student of students) {
+//     const course: any = student.courseName;
 
-    // Find the current semester for the student
-    const currentSemester = course.semesters.find(
-      (semester: any) =>
-        semester.year === student.currentYear &&
-        semester.semester === student.currentSemester
-    );
+//     // Find the current semester for the student
+//     const currentSemester = course.semesters.find(
+//       (semester: any) =>
+//         semester.year === student.currentYear &&
+//         semester.semester === student.currentSemester
+//     );
 
-    if (!currentSemester) {
-      console.error(`Semester not found for student ${student._id}`);
-      continue;
-    }
+//     if (!currentSemester) {
+//       console.error(`Semester not found for student ${student._id}`);
+//       continue;
+//     }
 
-    // Check if the current date is past the end date of the current semester
-    if (currentDate > currentSemester.endDate) {
-      let newYear = student.currentYear;
-      let newSemester = student.currentSemester;
+//     // Check if the current date is past the end date of the current semester
+//     if (currentDate > currentSemester.endDate) {
+//       let newYear = student.currentYear;
+//       let newSemester = student.currentSemester;
 
-      if (student.currentSemester < course.semesters.length) {
-        // Move to the next semester
-        newSemester += 1;
-      } else {
-        // Move to the next year and reset semester
-        if (student.currentYear < course.duration) {
-          newYear += 1;
-          newSemester = 1;
-        } else {
-          // Student has completed the course
-          student.status = "graduated";
-          await student.save();
-          continue;
-        }
-      }
+//       if (student.currentSemester < course.semesters.length) {
+//         // Move to the next semester
+//         newSemester += 1;
+//       } else {
+//         // Move to the next year and reset semester
+//         if (student.currentYear < course.duration) {
+//           newYear += 1;
+//           newSemester = 1;
+//         } else {
+//           // Student has completed the course
+//           student.status = "graduated";
+//           await student.save();
+//           continue;
+//         }
+//       }
 
-      // Update the student's year and semester
-      student.currentYear = newYear;
-      student.currentSemester = newSemester;
+//       // Update the student's year and semester
+//       student.currentYear = newYear;
+//       student.currentSemester = newSemester;
 
-      // Find or create a new group for the next semester/year
-      // const newGroup = await Group.findOne({
-      //   course: course._id,
-      //   year: newYear,
-      //   semester: newSemester,
-      // });
+//       // Find or create a new group for the next semester/year
+//       // const newGroup = await Group.findOne({
+//       //   course: course._id,
+//       //   year: newYear,
+//       //   semester: newSemester,
+//       // });
 
-      // if (!newGroup) {
-      //   // Create a new group if it doesn't exist
-      //   const newGroup = await Group.create({
-      //     name: `Year ${newYear} Semester ${newSemester} Group`,
-      //     course: course._id,
-      //     year: newYear,
-      //     semester: newSemester,
-      //     isActive: true,
-      //   });
-      // }
+//       // if (!newGroup) {
+//       //   // Create a new group if it doesn't exist
+//       //   const newGroup = await Group.create({
+//       //     name: `Year ${newYear} Semester ${newSemester} Group`,
+//       //     course: course._id,
+//       //     year: newYear,
+//       //     semester: newSemester,
+//       //     isActive: true,
+//       //   });
+//       // }
 
-      // // Assign the student to the new group
-      // student.group = newGroup._id;
+//       // // Assign the student to the new group
+//       // student.group = newGroup._id;
 
-      // Save the updated student
-      await student.save();
-    }
-  }
-}
+//       // Save the updated student
+//       await student.save();
+//     }
+//   }
+// }
 
 export {
   deleteStudent,

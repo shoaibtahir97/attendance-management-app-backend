@@ -210,7 +210,7 @@ const issueWarningLetters = asyncHandler(
   }
 );
 
-const replaceTemplateVariables = (content: string, student: any) => {
+export const replaceTemplateVariables = (content: string, student: any) => {
   let replacedContent = content;
   const variables = content.match(/\[(.*?)\]/g) || [];
 

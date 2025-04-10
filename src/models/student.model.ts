@@ -18,7 +18,6 @@ export interface IStudent extends Document {
   numOfWarningLettersIssued: Types.ObjectId[];
   notes: INote[];
   isActive: boolean;
-  status: "active" | "graduated" | "on hold"; // Track student status
   inActiveSince: Date | null;
 }
 
