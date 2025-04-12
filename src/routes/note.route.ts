@@ -15,7 +15,8 @@ router
     protect,
     upload.fields([{ name: "noteAttachment", maxCount: 1 }]),
     createNote
-  );
+  )
+  .delete(protect, deleteNote);
 
 router
   .route("/:id")
@@ -23,7 +24,6 @@ router
     protect,
     upload.fields([{ name: "noteAttachment", maxCount: 1 }]),
     updateNote
-  )
-  .delete(protect, deleteNote);
+  );
 
 export default router;
