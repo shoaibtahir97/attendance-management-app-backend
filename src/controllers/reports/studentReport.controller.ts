@@ -6,8 +6,9 @@ import {
 } from "date-fns";
 import ExcelJs, { Anchor } from "exceljs";
 import path from "path";
-import { Student } from "../../models/student.model";
+import { StudentReportData } from "../../@types/studentReport";
 import { asyncHandler } from "../../utils/asyncHandler";
+import { Student } from "./../../models/student.model";
 
 const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
   const { studentId } = req.query;
@@ -16,7 +17,7 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
     throw new Error("Student Id not found");
   }
 
-  const studentReport = await Student.aggregate([
+  const studentReport: StudentReportData[] = await Student.aggregate([
     { $match: { studentId } },
     {
       $lookup: {
@@ -27,6 +28,42 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
       },
     },
     { $unwind: "$groupDetails" },
+    {
+      $lookup: {
+        from: "notes",
+        localField: "notes",
+        foreignField: "_id",
+        as: "notesDetail",
+        pipeline: [
+          {
+            $lookup: {
+              from: "users",
+              localField: "createdBy",
+              foreignField: "_id",
+              as: "createdByInfo",
+            },
+          },
+          { $unwind: "$createdByInfo" },
+          {
+            $addFields: {
+              createdBy: {
+                $concat: [
+                  "$createdByInfo.firstName",
+                  " ",
+                  "$createdByInfo.lastName",
+                ],
+              },
+            },
+          },
+          {
+            $project: {
+              __v: 0,
+              createdByInfo: 0,
+            },
+          },
+        ],
+      },
+    },
     {
       $lookup: {
         from: "courses",
@@ -134,6 +171,7 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
         currentYear: "$currentYear",
         currentSemester: "$currentSemester",
         attendance: "$attendance",
+        notes: "$notesDetail",
       },
     },
   ]);
@@ -153,7 +191,20 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
   };
 
   for (const student of studentReport) {
-    const worksheet = workbook.addWorksheet(student.studentName);
+    const {
+      admissionDate,
+      courseName,
+      currentSemester,
+      currentYear,
+      email,
+      group,
+      nationality,
+      status,
+      studentName,
+      attendance,
+      notes,
+    } = student;
+    const worksheet = workbook.addWorksheet(studentName);
 
     const imagePath = path.join(
       __dirname,
@@ -184,12 +235,14 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
     });
 
     const infoRows = [
-      ["Student Name:", student.studentName],
-      ["Email:", student.email],
-      ["Course:", student.courseName],
-      ["Group:", student.group],
-      ["Nationality:", student.nationality],
-      ["Admission Date:", new Date(student.admissionDate).toLocaleDateString()],
+      ["Student Name:", studentName],
+      ["Email:", email],
+      ["Course:", courseName],
+      ["Group:", group],
+      ["Nationality:", nationality],
+      ["Admission Date:", new Date(admissionDate).toLocaleDateString()],
+      ["Current Year:", currentYear],
+      ["Current Semester:", currentSemester],
     ];
 
     infoRows.forEach((row) => {
@@ -205,101 +258,62 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
 
     worksheet.addRow([]); // Empty row
 
-    for (const att of student.attendance) {
-      // Add semester info with background
-      worksheet
-        .addRow([
-          `Semester ${att._id.semester}, Year ${att._id.year}`,
-          `From: ${new Date(att._id.startDate).toLocaleDateString()}`,
-          `To: ${new Date(att._id.endDate).toLocaleDateString()}`,
-        ])
-        .eachCell((c) => {
+    worksheet.addRow(["Attendance Information"]).eachCell((c) => {
+      c.fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: colors.header },
+      };
+      c.font = { bold: true, size: 14 };
+    });
+
+    if (attendance && attendance.length > 0) {
+      for (const att of attendance) {
+        // Add semester info with background
+        worksheet
+          .addRow([
+            `Semester ${att._id.semester}, Year ${att._id.year}`,
+            `From: ${new Date(att._id.startDate).toLocaleDateString()}`,
+            `To: ${new Date(att._id.endDate).toLocaleDateString()}`,
+          ])
+          .eachCell((c) => {
+            c.fill = {
+              type: "pattern",
+              pattern: "solid",
+              fgColor: { argb: colors.semesterHeader },
+            };
+            c.font = { bold: true };
+          });
+
+        worksheet.addRow([]); // Empty row
+
+        // First collect all dates across all subjects in this semester
+        const allDates = eachDayOfInterval({
+          start: new Date(att._id.startDate),
+          end:
+            differenceInDays(endOfDay(new Date()), new Date(att._id.endDate)) <=
+            0
+              ? endOfDay(new Date())
+              : new Date(att._id.endDate),
+        }).map((date) => format(date, "yyyy-MM-dd"));
+
+        // Create a single header row with dates for all subjects
+        const headerRow = ["Subject"];
+        allDates.forEach((date) => {
+          headerRow.push(
+            `${format(new Date(date), "EEE")} \n ${format(new Date(date), "MMM dd")}`
+          );
+        });
+        headerRow.push("Total Present", "Total Absent", "Percentage");
+
+        // Add the single header row with styling
+        worksheet.addRow(headerRow).eachCell((c) => {
           c.fill = {
             type: "pattern",
             pattern: "solid",
-            fgColor: { argb: colors.semesterHeader },
+            fgColor: { argb: colors.subjectHeader },
           };
           c.font = { bold: true };
-        });
-
-      worksheet.addRow([]); // Empty row
-
-      // First collect all dates across all subjects in this semester
-      const allDates = eachDayOfInterval({
-        start: new Date(att._id.startDate),
-        end:
-          differenceInDays(endOfDay(new Date()), new Date(att._id.endDate)) <= 0
-            ? endOfDay(new Date())
-            : new Date(att._id.endDate),
-      }).map((date) => format(date, "yyyy-MM-dd"));
-
-      // Create a single header row with dates for all subjects
-      const headerRow = ["Subject"];
-      allDates.forEach((date) => {
-        headerRow.push(
-          `${format(new Date(date), "EEE")} \n ${format(new Date(date), "MMM dd")}`
-        );
-      });
-      headerRow.push("Total Present", "Total Absent", "Percentage");
-
-      // Add the single header row with styling
-      worksheet.addRow(headerRow).eachCell((c) => {
-        c.fill = {
-          type: "pattern",
-          pattern: "solid",
-          fgColor: { argb: colors.subjectHeader },
-        };
-        c.font = { bold: true };
-        c.alignment = { horizontal: "center", vertical: "middle" };
-        c.border = {
-          top: { style: "thin" },
-          left: { style: "thin" },
-          bottom: { style: "thin" },
-          right: { style: "thin" },
-        };
-      });
-
-      // Now process each subject
-      for (const subjectAtt of att.subjects) {
-        const attendanceMap = new Map();
-        subjectAtt.statusList.forEach(
-          (status: { date: Date; status: string }) => {
-            const dateKey = format(new Date(status.date), "yyyy-MM-dd");
-            attendanceMap.set(dateKey, status.status === "present" ? "P" : "A");
-          }
-        );
-
-        // Create data row with attendance
-        const dataRow = [subjectAtt.subject];
-        allDates.forEach((date) => {
-          const status = attendanceMap.get(date);
-          dataRow.push(status || "-");
-        });
-
-        // Calculate totals
-        const totalPresent = subjectAtt.statusList.reduce(
-          (acc: number, cur: { date: Date; status: string }) => {
-            return cur.status === "present" ? acc + 1 : acc;
-          },
-          0
-        );
-
-        const totalAbsent = subjectAtt.statusList.reduce(
-          (acc: number, cur: { date: Date; status: string }) => {
-            return cur.status !== "present" ? acc + 1 : acc;
-          },
-          0
-        );
-
-        const percentage =
-          ((totalPresent / (totalPresent + totalAbsent)) * 100).toFixed(2) +
-          "%";
-
-        dataRow.push(totalPresent, totalAbsent, percentage);
-
-        // Add data row with conditional formatting
-        const dataRowObj = worksheet.addRow(dataRow);
-        dataRowObj.eachCell((c, colNumber) => {
           c.alignment = { horizontal: "center", vertical: "middle" };
           c.border = {
             top: { style: "thin" },
@@ -307,43 +321,191 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
             bottom: { style: "thin" },
             right: { style: "thin" },
           };
+        });
 
-          if (colNumber === 1) {
-            c.fill = {
-              type: "pattern",
-              pattern: "solid",
-              fgColor: { argb: colors.subjectHeader },
-            };
-            c.font = { bold: true };
-            c.alignment = { horizontal: "left" };
-          } else if (colNumber > 1 && colNumber <= allDates.length + 1) {
-            // Attendance cells
-            const status = c.value?.toString();
-            c.fill = {
-              type: "pattern",
-              pattern: "solid",
-              fgColor: {
-                argb:
-                  status === "P"
-                    ? colors.presentCell
-                    : status === "A"
-                      ? colors.absentCell
-                      : colors.noDataCell,
+        // Now process each subject
+        if (att && att.subjects && att.subjects.length > 0) {
+          for (const subjectAtt of att.subjects) {
+            const attendanceMap = new Map();
+            subjectAtt?.statusList?.forEach((status) => {
+              const dateKey = format(new Date(status.date), "yyyy-MM-dd");
+              attendanceMap.set(
+                dateKey,
+                status.status === "present" ? "P" : "A"
+              );
+            });
+
+            // Create data row with attendance
+            const dataRow = [subjectAtt.subject];
+            allDates.forEach((date) => {
+              const status = attendanceMap.get(date);
+              dataRow.push(status || "-");
+            });
+
+            // Calculate totals
+            const totalPresent = subjectAtt?.statusList?.reduce(
+              (acc: number, cur) => {
+                return cur.status === "present" ? acc + 1 : acc;
               },
-            };
-          } else if (colNumber > allDates.length + 1) {
-            // Total cells
-            c.fill = {
+              0
+            ) as number;
+
+            const totalAbsent = subjectAtt?.statusList?.reduce(
+              (acc: number, cur) => {
+                return cur.status !== "present" ? acc + 1 : acc;
+              },
+              0
+            ) as number;
+
+            const percentage =
+              ((totalPresent / (totalPresent + totalAbsent)) * 100).toFixed(2) +
+              "%";
+
+            dataRow.push(
+              totalPresent.toString(),
+              totalAbsent.toString(),
+              percentage
+            );
+
+            // Add data row with conditional formatting
+            const dataRowObj = worksheet.addRow(dataRow);
+            dataRowObj.eachCell((c, colNumber) => {
+              c.alignment = { horizontal: "center", vertical: "middle" };
+              c.border = {
+                top: { style: "thin" },
+                left: { style: "thin" },
+                bottom: { style: "thin" },
+                right: { style: "thin" },
+              };
+
+              if (colNumber === 1) {
+                c.fill = {
+                  type: "pattern",
+                  pattern: "solid",
+                  fgColor: { argb: colors.subjectHeader },
+                };
+                c.font = { bold: true };
+                c.alignment = { horizontal: "left" };
+              } else if (colNumber > 1 && colNumber <= allDates.length + 1) {
+                // Attendance cells
+                const status = c.value?.toString();
+                c.fill = {
+                  type: "pattern",
+                  pattern: "solid",
+                  fgColor: {
+                    argb:
+                      status === "P"
+                        ? colors.presentCell
+                        : status === "A"
+                          ? colors.absentCell
+                          : colors.noDataCell,
+                  },
+                };
+              } else if (colNumber > allDates.length + 1) {
+                // Total cells
+                c.fill = {
+                  type: "pattern",
+                  pattern: "solid",
+                  fgColor: { argb: colors.totalsRow },
+                };
+                c.font = { bold: true };
+              }
+            });
+          }
+        }
+
+        worksheet.addRow([]); // Empty row between semesters
+      }
+    }
+
+    worksheet.addRow([]);
+
+    worksheet.addRow(["Notes"]).eachCell((c) => {
+      c.fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: colors.header },
+      };
+      c.font = { bold: true, size: 14 };
+    });
+
+    const notesHeader = worksheet.addRow([
+      "Date",
+      "Created By",
+      "Note",
+      "Attachments",
+    ]);
+    notesHeader.eachCell((c) => {
+      c.fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: colors.subjectHeader },
+      };
+      c.font = { bold: true };
+      c.alignment = { horizontal: "center", vertical: "middle" };
+      c.border = {
+        top: { style: "thin" },
+        left: { style: "thin" },
+        bottom: { style: "thin" },
+        right: { style: "thin" },
+      };
+    });
+
+    if (notes && notes.length > 0) {
+      for (const note of notes) {
+        const noteRow = worksheet.addRow([
+          format(note.updatedAt, "yyyy-MM-dd"),
+          note.createdBy ? note.createdBy : "N/A",
+          note.note,
+          note.noteAttachment ? "View Attachment" : "None",
+        ]);
+
+        noteRow.eachCell((cell, colNumber) => {
+          cell.alignment = {
+            horizontal: colNumber === 3 ? "left" : "center",
+            vertical: "middle",
+            wrapText: true,
+          };
+          cell.border = {
+            top: { style: "thin" },
+            left: { style: "thin" },
+            bottom: { style: "thin" },
+            right: { style: "thin" },
+          };
+
+          // Alternate row colors
+          if (noteRow.number % 2 === 0) {
+            cell.fill = {
               type: "pattern",
               pattern: "solid",
-              fgColor: { argb: colors.totalsRow },
+              fgColor: { argb: "FFF2F2F2" },
             };
-            c.font = { bold: true };
+          }
+
+          // Make attachment cell a clickable hyperlink
+          if (colNumber === 4 && note.noteAttachment) {
+            cell.value = {
+              text: "View Attachment",
+              hyperlink: note.noteAttachment,
+            };
+            cell.font = { color: { argb: "FF0000FF" }, underline: true };
           }
         });
-      }
 
-      worksheet.addRow([]); // Empty row between semesters
+        // Set height for note row to accommodate wrapped text
+        noteRow.height = 30;
+
+        const noteColumn = worksheet.getColumn(3); // Note column
+        noteColumn.width = Math.max(
+          Math.min(Math.max(...notes.map((n) => n.note?.length || 0)) + 2, 10),
+          50
+        );
+      }
+    } else {
+      worksheet.addRow(["No notes available"]).eachCell((c) => {
+        c.alignment = { horizontal: "center" };
+        c.font = { italic: true };
+      });
     }
 
     // Auto-fit columns with minimum width
@@ -367,7 +529,7 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
   await workbook.xlsx.write(res);
   res.end();
 
-  //   res.json(new APIResponse(200, studentReport));
+  // res.json(new APIResponse(200, studentReport));
 });
 
 export { getStudentReport };
