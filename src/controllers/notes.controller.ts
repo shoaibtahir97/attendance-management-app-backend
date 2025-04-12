@@ -78,16 +78,43 @@ const updateNote = asyncHandler(async (req, res, next) => {
 });
 
 const deleteNote = asyncHandler(async (req, res, next) => {
-  const deletedNote = await Note.findByIdAndDelete(req.params.id);
-  console.log("deletedNote", deletedNote);
-  if (deletedNote) {
+  const { studentId, noteId } = req.query;
+
+  if ([studentId, noteId].some((field) => field === "")) {
+    res.status(400);
+    throw new Error("All fields are required");
+  }
+
+  const deletedNote = await Note.findByIdAndDelete(noteId);
+  if (!deletedNote) {
+    res.status(404);
+    throw new Error("Note not found");
+  }
+
+  // Check if student exists before updating
+  const student = await Student.findById(studentId);
+  if (!student) {
+    res.status(404);
+    throw new Error("Student not found");
+  }
+
+  try {
+    // Remove the note reference from the student's record
+    await Student.findByIdAndUpdate(studentId, {
+      $pull: { notes: noteId },
+    });
+
+    // Handle note attachment deletion
     if (deletedNote.noteAttachment) {
       await deleteFromCloudinary(deletedNote.noteAttachment, "notes");
     }
+
     res.json(new APIResponse(200, {}, "Note deleted successfully"));
-  } else {
-    res.status(404);
-    throw new Error("Resource not found");
+  } catch (err) {
+    res.status(500);
+    throw new Error(
+      "An error occurred while updating the student or deleting the attachment"
+    );
   }
 });
 
