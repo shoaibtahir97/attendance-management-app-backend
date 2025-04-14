@@ -1,3 +1,4 @@
+import axios from "axios";
 import {
   differenceInDays,
   eachDayOfInterval,
@@ -7,8 +8,8 @@ import {
 import ExcelJs, { Anchor } from "exceljs";
 import path from "path";
 import { StudentReportData } from "../../@types/studentReport";
+import { Student } from "../../models/student.model";
 import { asyncHandler } from "../../utils/asyncHandler";
-import { Student } from "./../../models/student.model";
 
 const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
   const { studentId } = req.query;
@@ -266,10 +267,9 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
       };
       c.font = { bold: true, size: 14 };
     });
-
     if (attendance && attendance.length > 0) {
       for (const att of attendance) {
-        // Add semester info with background
+        console.log("attendance", att.subjects);
         worksheet
           .addRow([
             `Semester ${att._id.semester}, Year ${att._id.year}`,
@@ -285,9 +285,87 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
             c.font = { bold: true };
           });
 
+        // Add semester info with background
+        const labels = att?.subjects?.map((sub) => sub.subject);
+        const totalAttendance = att.subjects?.map((sub) => sub.totalAttendance);
+        const totalPresent = att.subjects?.map((sub) => sub.totalPresent);
+        console.log({ labels, totalAttendance, totalPresent });
+        const chartConfig = {
+          type: "bar",
+          data: {
+            labels,
+            datasets: [
+              {
+                label: "Total Attendance",
+                data: totalAttendance,
+                backgroundColor: "rgba(100, 149, 237, 0.7)",
+              },
+              {
+                label: "Total Present",
+                data: totalPresent,
+                backgroundColor: "rgba(60, 179, 113, 0.7)",
+              },
+            ],
+          },
+          options: {
+            plugins: {
+              title: {
+                display: true,
+                text: "Attendance by Subject",
+                font: { size: 16 },
+              },
+              legend: {
+                position: "top",
+                labels: { font: { size: 12 } },
+              },
+            },
+            responsive: true,
+            scales: {
+              y: {
+                beginAtZero: true, // This should already be there
+                min: 0, // Add this to force starting at 0
+                ticks: {
+                  precision: 0,
+                  stepSize: 1, // Ensures whole numbers
+                },
+              },
+              x: {
+                ticks: {
+                  autoSkip: false,
+                  maxRotation: 45,
+                  minRotation: 45,
+                },
+              },
+            },
+          },
+        };
+
+        const { data: chartImageBuffer } = await axios.post(
+          "https://quickchart.io/chart",
+          {
+            chart: chartConfig,
+            width: 800, // Increased width for better readability
+            height: 500, // Increased height
+            format: "png",
+            backgroundColor: "transparent",
+          },
+          { responseType: "arraybuffer", timeout: 10000 }
+        );
+
+        const imageId = workbook.addImage({
+          buffer: chartImageBuffer,
+          extension: "png",
+        });
+        const lastRowNumber = worksheet.lastRow ? worksheet.lastRow.number : 0;
+        worksheet.addImage(imageId, {
+          tl: { col: 0, row: lastRowNumber + 1 } as Anchor,
+          br: { col: 8, row: lastRowNumber + 30 } as Anchor, // Adjusted positioning
+        });
+
+        for (let i = 0; i < 3; i++) worksheet.addRow([]);
+
         worksheet.addRow([]); // Empty row
 
-        // First collect all dates across all subjects in this semester
         const allDates = eachDayOfInterval({
           start: new Date(att._id.startDate),
           end:
@@ -297,7 +375,6 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
               : new Date(att._id.endDate),
         }).map((date) => format(date, "yyyy-MM-dd"));
 
-        // Create a single header row with dates for all subjects
         const headerRow = ["Subject"];
         allDates.forEach((date) => {
           headerRow.push(
