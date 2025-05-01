@@ -1,4 +1,4 @@
-import { format } from "date-fns";
+import { differenceInWeeks, format } from "date-fns";
 import dayjs from "dayjs";
 import ExcelJS, { Anchor } from "exceljs";
 import path from "path";
@@ -175,10 +175,48 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
     throw new Error("Course not found");
   }
 
+  const totalWeeks = differenceInWeeks(
+    course.semesters[0].endDate,
+    course.semesters[0].startDate
+  );
+
+  // Function to identify break weeks
+  const getBreakWeeks = (semester: any, totalWeeks: number) => {
+    const breakWeeks: { [key: number]: string } = {};
+
+    if (!semester.breaks || semester.breaks.length === 0) {
+      return breakWeeks;
+    }
+
+    const semesterStart = new Date(semester.startDate);
+
+    semester.breaks.forEach((brk: any) => {
+      const breakStart = new Date(brk.startDate);
+      const breakEnd = new Date(brk.endDate);
+
+      for (let week = 1; week <= totalWeeks; week++) {
+        const weekStart = new Date(semesterStart);
+        weekStart.setDate(weekStart.getDate() + (week - 1) * 7);
+        const weekEnd = new Date(weekStart);
+        weekEnd.setDate(weekEnd.getDate() + 6);
+
+        if (weekStart <= breakEnd && weekEnd >= breakStart) {
+          breakWeeks[week] = brk.reason;
+        }
+      }
+    });
+
+    return breakWeeks;
+  };
+
+  const breakWeeks = getBreakWeeks(course.semesters[0], totalWeeks);
+
   const groups = await Group.find({ course: courseId }).lean();
+  const groupIds = groups.map((group) => group._id);
   const workbook = new ExcelJS.Workbook();
   const worksheet = workbook.addWorksheet(`${course.name}`);
 
+  // Add logo
   const imagePath = path.join(
     __dirname,
     "../../../../public",
@@ -191,7 +229,6 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
     extension: "png",
   });
 
-  // Insert the image spanning up to column 5
   worksheet.addImage(logoId, {
     tl: { col: 0.5, row: 0.5 } as Anchor,
     br: { col: 5.5, row: 3 } as Anchor,
@@ -215,10 +252,8 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
   worksheet.addRow([]);
   worksheet.addRow([]);
 
-  function getWeekDates(
-    startDate: Date,
-    weekNumber: number
-  ): { start: string; end: string } {
+  // Helper function to get week dates
+  function getWeekDates(startDate: Date, weekNumber: number) {
     const start = new Date(startDate);
     start.setDate(start.getDate() + (weekNumber - 1) * 7);
     const end = new Date(start);
@@ -229,14 +264,17 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
     };
   }
 
-  const weekHeaders = Array.from({ length: 12 }, (_, i) => {
-    const weekDates = getWeekDates(
-      course?.semesters[0]?.startDate ?? course?.cohortStartDate,
-      i + 1
-    );
-    return `Week ${i + 1} (${weekDates.start} To ${weekDates.end})`;
+  // Create week headers with break information
+  const weekHeaders = Array.from({ length: totalWeeks }, (_, i) => {
+    const weekNum = i + 1;
+    if (breakWeeks[weekNum]) {
+      return `BREAK: ${breakWeeks[weekNum]}`;
+    }
+    const weekDates = getWeekDates(course?.semesters[0]?.startDate, weekNum);
+    return `Week ${weekNum} (${weekDates.start} To ${weekDates.end})`;
   });
 
+  // Set up worksheet headers
   worksheet.getRow(10).values = [
     "Student ID",
     "Student Name",
@@ -251,10 +289,22 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
   worksheet.getRow(10).font = { bold: true };
   worksheet.getRow(10).alignment = { horizontal: "center" };
 
+  // Style break week headers
+  worksheet.getRow(10).eachCell((cell, colNumber) => {
+    if (colNumber > 2 && cell.value?.toString().startsWith("BREAK:")) {
+      cell.fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: "FFFFCCCC" }, // Light red background
+      };
+    }
+  });
+
+  // Set column widths
   worksheet.columns = [
     { key: "studentId", width: 10 },
     { key: "studentName", width: 20 },
-    ...Array.from({ length: 12 }, (_, i) => ({
+    ...Array.from({ length: totalWeeks }, (_, i) => ({
       key: `week${i + 1}`,
       width: 30,
     })),
@@ -267,6 +317,7 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
 
   worksheet.mergeCells("A1:E1");
 
+  // Get student and attendance data
   const students: IStudent[] = await Student.find({
     courseName: courseId,
     isActive: true,
@@ -279,9 +330,12 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
     })
     .lean();
 
-  const attendanceRecords: IAttendance[] = await Attendance.find({}).lean();
+  const attendanceRecords: IAttendance[] = await Attendance.find({
+    group: { $in: groupIds },
+  }).lean();
 
   const attendanceMap = new Map<string, IAttendance[]>();
+
   attendanceRecords.forEach((record) => {
     record.records.forEach((attendance) => {
       const studentId = attendance.studentId.toString();
@@ -291,11 +345,13 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
       attendanceMap.get(studentId)?.push(record);
     });
   });
+
+  // Calculate student attendance
   const studentAttendance = students.map((student) => {
     const studentId = student._id.toString();
     const records = attendanceMap.get(studentId) || [];
 
-    const weeklyAttendance = Array(12)
+    const weeklyAttendance = Array(totalWeeks)
       .fill(0)
       .map(() => ({ present: 0, total: 0 }));
 
@@ -304,13 +360,18 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
     records.forEach((record) => {
       const weekNumber = getWeekNumber(
         record.date,
-        course?.semesters[0]?.startDate ?? course?.cohortStartDate
+        course?.semesters[0]?.startDate
       );
-      if (weekNumber < 1 || weekNumber > 12) return;
+
+      // Skip if it's a break week or invalid week
+      if (weekNumber < 1 || weekNumber > totalWeeks || breakWeeks[weekNumber]) {
+        return;
+      }
 
       const attendance = record.records.find(
         (r) => r.studentId.toString() === studentId
       );
+
       if (attendance) {
         const weekIndex = weekNumber - 1;
 
@@ -333,14 +394,20 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
       studentId: student.studentId,
       group: student.group,
       studentName: `${student.firstName} ${student.lastName}`,
-      weeklyAttendance: weeklyAttendance.map((week) => ({
-        percentage:
-          week.total > 0
+      weeklyAttendance: weeklyAttendance.map((week, index) => ({
+        percentage: breakWeeks[index + 1]
+          ? "BREAK"
+          : week.total > 0
             ? ((week.present / week.total) * 100).toFixed(2)
             : "0.00",
       })),
       overallAttendance: Number(
-        ((overallAttendance.present / overallAttendance.total) * 100).toFixed(2)
+        overallAttendance.total > 0
+          ? (
+              (overallAttendance.present / overallAttendance.total) *
+              100
+            ).toFixed(2)
+          : 0
       ),
       comments:
         student.notes?.reduce(
@@ -363,10 +430,10 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
     };
   });
 
+  // Group students by their groups
   const groupAttendanceMap = new Map<string, typeof studentAttendance>();
   studentAttendance.forEach((student) => {
     const groupId = student.group.toString();
-
     if (!groupAttendanceMap.has(groupId)) {
       groupAttendanceMap.set(groupId, []);
     }
@@ -377,6 +444,7 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
   groups.forEach((group) => {
     const groupId = group._id.toString();
     const studentsInGroup = groupAttendanceMap.get(groupId) || [];
+
     // Add group name row
     worksheet.addRow([`Group: ${group.name}`]).eachCell((cell) => {
       cell.font = { bold: true };
@@ -384,170 +452,41 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
 
     // Add rows for each student in the group
     studentsInGroup.forEach((student) => {
-      worksheet.addRow({
+      const rowData: any = {
         studentId: student.studentId,
         studentName: student.studentName,
-        ...student.weeklyAttendance.reduce(
-          (acc, week, index) => {
-            acc[`week${index + 1}`] = Number(week.percentage);
-            return acc;
-          },
-          {} as Record<string, number>
-        ),
-        overallAttendance: isNaN(student.overallAttendance)
-          ? 0
-          : student.overallAttendance,
-        comments: student.comments,
-        intervention1: student.interventions[0] || "",
-        intervention2: student.interventions[1] || "",
-        intervention3: student.interventions[2] || "",
-      });
+      };
+
+      // Add weekly attendance data
+      for (let week = 1; week <= totalWeeks; week++) {
+        rowData[`week${week}`] =
+          student?.weeklyAttendance[week - 1]?.percentage;
+      }
+
+      // Add other columns
+      rowData.overallAttendance = student.overallAttendance;
+      rowData.comments = student.comments;
+      rowData.intervention1 = student.interventions[0] || "";
+      rowData.intervention2 = student.interventions[1] || "";
+      rowData.intervention3 = student.interventions[2] || "";
+
+      worksheet.addRow(rowData);
     });
 
     // Add an empty row after each group's data
     worksheet.addRow([]);
   });
 
-  // for (const [index, group] of groups.entries()) {
-  //   const groupId = group._id;
-
-  //   const students: IStudent[] = await Student.find({
-  //     group: groupId,
-  //     isActive: true,
-  //   })
-  //     .populate({ path: "notes", model: "Note", select: "note createdAt" })
-  //     .populate({
-  //       path: "numOfWarningLettersIssued",
-  //       model: "WarningLetter",
-  //       select: "type",
-  //     })
-  //     .lean();
-
-  //   const attendanceRecords: IAttendance[] = await Attendance.find({
-  //     group: groupId,
-  //   }).lean();
-
-  //   const studentAttendance = students.map((student: IStudent) => ({
-  //     student_id: student._id,
-  //     studentId: student.studentId,
-  //     studentFirstName: student.firstName,
-  //     studentLastName: student.lastName,
-  //     weeklyAttendance: Array(12)
-  //       .fill(0)
-  //       .map(() => ({ present: 0, total: 0 })),
-  //     overallAttendance: { present: 0, total: 0 },
-  //     comments:
-  //       student.notes && student.notes.length > 0
-  //         ? student.notes.reduce(
-  //             (acc, note) =>
-  //               acc +
-  //               `${note.note}[${dayjs(note.createdAt).format("DD MMM YYYY, HH:mm")}], `,
-  //             ""
-  //           )
-  //         : "",
-  //     intervention1:
-  //       student.numOfWarningLettersIssued.length >= 1
-  //         ? "1st Warning Letter"
-  //         : undefined,
-  //     intervention2:
-  //       student.numOfWarningLettersIssued.length >= 2
-  //         ? "2nd Warning Letter"
-  //         : undefined,
-  //     intervention3:
-  //       student.numOfWarningLettersIssued.length >= 3
-  //         ? "3rd Warning Letter"
-  //         : undefined,
-  //   }));
-
-  //   const cohortStartDate = new Date(course.cohortStartDate);
-
-  //   attendanceRecords.forEach((record) => {
-  //     const weekNumber = getWeekNumber(record.date, cohortStartDate);
-  //     if (weekNumber < 1 || weekNumber > 12) return;
-
-  //     record.records.forEach((attendance) => {
-  //       const student: any = studentAttendance.find(
-  //         (s) => s.student_id.toString() === attendance.studentId.toString()
-  //       );
-
-  //       if (student) {
-  //         student.weeklyAttendance[weekNumber - 1].total++;
-  //         student.overallAttendance.total++;
-  //         if (attendance.status === "present") {
-  //           student.weeklyAttendance[weekNumber - 1].present++;
-  //           student.overallAttendance.present++;
-  //         }
-  //         if (attendance.reason)
-  //           student.comments += `${student.comments ? ",\n" : ""} ${attendance.reason}[${dayjs(record.date).format("DD MMM YYYY, HH:mm")}]`;
-  //       }
-  //     });
-  //   });
-
-  //   const reportData = studentAttendance.map((student) => ({
-  //     studentId: student.studentId,
-  //     studentFirstName: student.studentFirstName,
-  //     studentLastName: student.studentLastName,
-  //     weeklyAttendance: student.weeklyAttendance.map((week) => ({
-  //       percentage:
-  //         week.total > 0
-  //           ? ((week.present / week.total) * 100).toFixed(2)
-  //           : "0.00",
-  //     })),
-  //     overallAttendance: Number(
-  //       (
-  //         (student.overallAttendance.present /
-  //           student.overallAttendance.total) *
-  //         100
-  //       ).toFixed(2)
-  //     ),
-  //     comments: student.comments,
-  //     intervention1: student.intervention1,
-  //     intervention2: student.intervention2,
-  //     intervention3: student.intervention3,
-  //   }));
-
-  //   // Add group name row
-  //   const groupRow = worksheet.addRow([`Group: ${group.name}`]);
-  //   groupRow.eachCell((cell) => (cell.font = { bold: true }));
-
-  //   // Add rows for each student in the group
-  //   reportData.forEach((data) => {
-  //     worksheet.addRow({
-  //       studentId: data.studentId,
-  //       studentName: `${data.studentFirstName} ${data.studentLastName}`,
-  //       ...data.weeklyAttendance.reduce<AttendanceAccumulator>(
-  //         (acc, week, index) => {
-  //           acc[`week${index + 1}`] = Number(week.percentage);
-  //           return acc;
-  //         },
-  //         {}
-  //       ),
-  //       overallAttendance: isNaN(data.overallAttendance)
-  //         ? 0
-  //         : data.overallAttendance,
-  //       comments: data.comments,
-  //       intervention1: data.intervention1,
-  //       intervention2: data.intervention2,
-  //       intervention3: data.intervention3,
-  //     });
-  //   });
-
-  //   // Add an empty row after each group's data
-  //   worksheet.addRow([]);
-  // }
-
-  // Set response headers
-
+  // Set response headers and send the file
   res.setHeader(
     "Content-Type",
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
   );
   res.setHeader(
     "Content-Disposition",
-    `attachment; filename=CourseReport_${courseId}.xlsx`
+    `attachment; filename=${course.name}_attendance_report.xlsx`
   );
 
-  // Stream the workbook to the client
   await workbook.xlsx.write(res);
   res.end();
 });
@@ -591,7 +530,7 @@ const getCourseWithSubjectReport = asyncHandler(async (req, res, next) => {
     attendanceRecords.forEach((record: any) => {
       const weekNumber = getWeekNumber(
         record.date,
-        new Date(course?.semesters[0]?.startDate ?? course?.cohortStartDate)
+        new Date(course?.semesters[0]?.startDate)
       );
       if (weekNumber < 1 || weekNumber > 12) return; // Ignore records outside the 12-week period
 
