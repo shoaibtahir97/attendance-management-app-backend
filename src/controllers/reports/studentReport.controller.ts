@@ -269,7 +269,6 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
     });
     if (attendance && attendance.length > 0) {
       for (const att of attendance) {
-        console.log("attendance", att.subjects);
         worksheet
           .addRow([
             `Semester ${att._id.semester}, Year ${att._id.year}`,
@@ -289,7 +288,6 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
         const labels = att?.subjects?.map((sub) => sub.subject);
         const totalAttendance = att.subjects?.map((sub) => sub.totalAttendance);
         const totalPresent = att.subjects?.map((sub) => sub.totalPresent);
-        console.log({ labels, totalAttendance, totalPresent });
         const chartConfig = {
           type: "bar",
           data: {
@@ -297,12 +295,12 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
             datasets: [
               {
                 label: "Total Attendance",
-                data: totalAttendance,
+                data: [...(totalAttendance as []), 0],
                 backgroundColor: "rgba(100, 149, 237, 0.7)",
               },
               {
                 label: "Total Present",
-                data: totalPresent,
+                data: [...(totalPresent as []), 0],
                 backgroundColor: "rgba(60, 179, 113, 0.7)",
               },
             ],
