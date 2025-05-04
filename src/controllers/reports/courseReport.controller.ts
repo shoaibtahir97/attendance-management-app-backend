@@ -1,4 +1,4 @@
-import { differenceInWeeks, format } from "date-fns";
+import { differenceInWeeks, format, isEqual } from "date-fns";
 import dayjs from "dayjs";
 import ExcelJS, { Anchor } from "exceljs";
 import path from "path";
@@ -201,7 +201,8 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
         weekEnd.setDate(weekEnd.getDate() + 6);
 
         if (weekStart <= breakEnd && weekEnd >= breakStart) {
-          breakWeeks[week] = brk.reason;
+          breakWeeks[week] =
+            `${brk.reason} ${isEqual(new Date(brk.startDate), new Date(brk.endDate)) ? `${format(brk.startDate, "dd-MM-yyyy")} ` : `(${format(brk.startDate, "dd-MM-yyyy")} to ${format(brk.endDate, "dd-MM-yyyy")} )`}`;
         }
       }
     });
@@ -395,9 +396,8 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
       group: student.group,
       studentName: `${student.firstName} ${student.lastName}`,
       weeklyAttendance: weeklyAttendance.map((week, index) => ({
-        percentage: breakWeeks[index + 1]
-          ? "BREAK"
-          : week.total > 0
+        percentage:
+          week.total > 0
             ? ((week.present / week.total) * 100).toFixed(2)
             : "0.00",
       })),
