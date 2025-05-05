@@ -365,7 +365,7 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
       );
 
       // Skip if it's a break week or invalid week
-      if (weekNumber < 1 || weekNumber > totalWeeks || breakWeeks[weekNumber]) {
+      if (weekNumber < 1 || weekNumber > totalWeeks) {
         return;
       }
 
@@ -395,12 +395,14 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
       studentId: student.studentId,
       group: student.group,
       studentName: `${student.firstName} ${student.lastName}`,
-      weeklyAttendance: weeklyAttendance.map((week, index) => ({
-        percentage:
-          week.total > 0
-            ? ((week.present / week.total) * 100).toFixed(2)
-            : "0.00",
-      })),
+      weeklyAttendance: weeklyAttendance.map((week, index) => {
+        return {
+          percentage:
+            week.total > 0
+              ? ((week.present / week.total) * 100).toFixed(2)
+              : "0.00",
+        };
+      }),
       overallAttendance: Number(
         overallAttendance.total > 0
           ? (
