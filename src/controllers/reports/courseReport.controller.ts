@@ -6,6 +6,7 @@ import { Attendance, IAttendance } from "../../models/attendance.model";
 import { Course } from "../../models/course.model";
 import { Group } from "../../models/group.model";
 import { IStudent, Student } from "../../models/student.model";
+import { APIResponse } from "../../utils/APIResponse";
 import { asyncHandler } from "../../utils/asyncHandler";
 import { getWeekNumber } from "../../utils/formatDateTime";
 
@@ -65,7 +66,7 @@ const getCourseReport = asyncHandler(async (req, res, next) => {
 
     record.records.forEach((attendance) => {
       const student: any = studentAttendance.find(
-        (s) => s.student_id.toString() === attendance.studentId.toString()
+        (s) => s.student_id.toString() == attendance.studentId.toString()
       );
 
       if (student) {
@@ -74,6 +75,9 @@ const getCourseReport = asyncHandler(async (req, res, next) => {
         if (attendance.status === "present") {
           student.weeklyAttendance[weekNumber - 1].present++;
           student.overallAttendance.present++;
+        }
+        if (attendance.reason) {
+          student.comments += `${student.comments ? ",\n" : ""} ${attendance.reason}`;
         }
       }
     });
@@ -130,6 +134,8 @@ const getCourseReport = asyncHandler(async (req, res, next) => {
     });
   });
 
+  res.json(new APIResponse(200, reportData));
+
   // Add a chart
   //   const chart = worksheet.addChart({
   //     type: "bar",
@@ -147,19 +153,19 @@ const getCourseReport = asyncHandler(async (req, res, next) => {
   //   });
   //   worksheet.addChart(chart);
 
-  // Save the file
-  res.setHeader(
-    "Content-Type",
-    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-  );
-  res.setHeader(
-    "Content-Disposition",
-    `attachment; filename=AttendanceReport_${groupId}.xlsx`
-  );
+  // // Save the file
+  // res.setHeader(
+  //   "Content-Type",
+  //   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  // );
+  // res.setHeader(
+  //   "Content-Disposition",
+  //   `attachment; filename=AttendanceReport_${groupId}.xlsx`
+  // );
 
-  // Stream the workbook to the client
-  await workbook.xlsx.write(res);
-  res.end();
+  // // Stream the workbook to the client
+  // await workbook.xlsx.write(res);
+  // res.end();
 });
 
 const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
@@ -358,6 +364,8 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
 
     let overallAttendance = { present: 0, total: 0 };
 
+    let attendanceReasons = "";
+
     records.forEach((record) => {
       const weekNumber = getWeekNumber(
         record.date,
@@ -388,6 +396,9 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
           weeklyAttendance[weekIndex].present++;
           overallAttendance.present++;
         }
+        if (attendance.reason) {
+          attendanceReasons += `${attendanceReasons ? ",\n" : ""} ${`${attendance.reason}(${format(record.date, "dd MMM yyyy p")})`}`;
+        }
       }
     });
 
@@ -411,13 +422,13 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
             ).toFixed(2)
           : 0
       ),
-      comments:
-        student.notes?.reduce(
-          (acc, note) =>
-            acc +
-            `${note.note}[${dayjs(note.createdAt).format("DD MMM YYYY, HH:mm")}], `,
-          ""
-        ) || "",
+      comments: `${student.notes?.reduce(
+        (acc, note) =>
+          acc +
+          `${note.note}[${dayjs(note.createdAt).format("DD MMM YYYY, HH:mm")}], `,
+        ""
+      )} ${attendanceReasons ? `\n${attendanceReasons}` : ""}`,
+
       interventions: [
         student.numOfWarningLettersIssued.length >= 1
           ? "1st Warning Letter"
