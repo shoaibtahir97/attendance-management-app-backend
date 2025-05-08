@@ -274,10 +274,10 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
   // Create week headers with break information
   const weekHeaders = Array.from({ length: totalWeeks }, (_, i) => {
     const weekNum = i + 1;
-    if (breakWeeks[weekNum]) {
-      return `BREAK: ${breakWeeks[weekNum]}`;
-    }
     const weekDates = getWeekDates(course?.semesters[0]?.startDate, weekNum);
+    if (breakWeeks[weekNum]) {
+      return `Week ${weekNum} (${weekDates.start} To ${weekDates.end}) BREAK: ${breakWeeks[weekNum]}`;
+    }
     return `Week ${weekNum} (${weekDates.start} To ${weekDates.end})`;
   });
 
