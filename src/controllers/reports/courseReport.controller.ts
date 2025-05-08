@@ -274,10 +274,10 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
   // Create week headers with break information
   const weekHeaders = Array.from({ length: totalWeeks }, (_, i) => {
     const weekNum = i + 1;
-    if (breakWeeks[weekNum]) {
-      return `BREAK: ${breakWeeks[weekNum]}`;
-    }
     const weekDates = getWeekDates(course?.semesters[0]?.startDate, weekNum);
+    if (breakWeeks[weekNum]) {
+      return `Week ${weekNum} (${weekDates.start} To ${weekDates.end}) BREAK: ${breakWeeks[weekNum]}`;
+    }
     return `Week ${weekNum} (${weekDates.start} To ${weekDates.end})`;
   });
 
@@ -298,7 +298,7 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
 
   // Style break week headers
   worksheet.getRow(10).eachCell((cell, colNumber) => {
-    if (colNumber > 2 && cell.value?.toString().startsWith("BREAK:")) {
+    if (colNumber > 2 && cell.value?.toString().includes("BREAK")) {
       cell.fill = {
         type: "pattern",
         pattern: "solid",
@@ -365,6 +365,9 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
     let overallAttendance = { present: 0, total: 0 };
 
     let attendanceReasons = "";
+    let firstInterventions = "";
+    let secondInterventions = "";
+    let thirdInterventions = "";
 
     records.forEach((record) => {
       const weekNumber = getWeekNumber(
@@ -399,6 +402,16 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
         if (attendance.reason) {
           attendanceReasons += `${attendanceReasons ? ",\n" : ""} ${`${attendance.reason}(${format(record.date, "dd MMM yyyy p")})`}`;
         }
+        if (attendance.thirdIntervention) {
+          thirdInterventions += `${thirdInterventions ? ",\n" : ""} ${`${attendance.thirdIntervention}(${format(record.date, "dd MMM yyyy p")})`}`;
+        }
+
+        if (attendance.secondIntervention) {
+          secondInterventions += `${secondInterventions ? ",\n" : ""} ${`${attendance.secondIntervention}(${format(record.date, "dd MMM yyyy p")})`}`;
+        }
+        if (attendance.firstIntervention) {
+          firstInterventions += `${firstInterventions ? ",\n" : ""} ${`${attendance.firstIntervention}(${format(record.date, "dd MMM yyyy p")})`}`;
+        }
       }
     });
 
@@ -430,16 +443,10 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
       )} ${attendanceReasons ? `\n${attendanceReasons}` : ""}`,
 
       interventions: [
-        student.numOfWarningLettersIssued.length >= 1
-          ? "1st Warning Letter"
-          : null,
-        student.numOfWarningLettersIssued.length >= 2
-          ? "2nd Warning Letter"
-          : null,
-        student.numOfWarningLettersIssued.length >= 3
-          ? "3rd Warning Letter"
-          : null,
-      ].filter(Boolean),
+        firstInterventions,
+        secondInterventions,
+        thirdInterventions,
+      ],
     };
   });
 

@@ -5,6 +5,9 @@ export interface IRecords {
   studentId: Types.ObjectId;
   status: string;
   reason: string;
+  firstIntervention: string;
+  secondIntervention: string;
+  thirdIntervention: string;
 }
 export interface IAttendance extends Document {
   date: Date;
@@ -59,6 +62,15 @@ const attendanceSchema = new Schema<IAttendance>(
           required: true,
         },
         reason: {
+          type: String,
+        },
+        firstIntervention: {
+          type: String,
+        },
+        secondIntervention: {
+          type: String,
+        },
+        thirdIntervention: {
           type: String,
         },
       },
