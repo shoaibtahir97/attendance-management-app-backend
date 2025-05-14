@@ -1,7 +1,8 @@
-import { differenceInWeeks, format, isEqual } from "date-fns";
+import { differenceInDays, format, isEqual } from "date-fns";
 import dayjs from "dayjs";
 import ExcelJS, { Anchor } from "exceljs";
 import path from "path";
+import { ICourse } from "../../@types/course";
 import { Attendance, IAttendance } from "../../models/attendance.model";
 import { Course } from "../../models/course.model";
 import { Group } from "../../models/group.model";
@@ -175,17 +176,20 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
     throw new Error("Course ID is required");
   }
 
-  const course: any = await Course.findById(courseId).lean();
+  const course = (await Course.findById(courseId).lean()) as ICourse;
   if (!course) {
     res.status(404);
     throw new Error("Course not found");
   }
 
-  const totalWeeks = differenceInWeeks(
-    course.semesters[0].endDate,
-    course.semesters[0].startDate
+  const totalWeeks = Math.ceil(
+    differenceInDays(
+      course?.semesters[0]?.endDate!,
+      course?.semesters[0]?.startDate!
+    ) / 7
   );
 
+  console.log("totalWeeks", totalWeeks);
   // Function to identify break weeks
   const getBreakWeeks = (semester: any, totalWeeks: number) => {
     const breakWeeks: { [key: number]: string } = {};
@@ -260,21 +264,29 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
   worksheet.addRow([]);
 
   // Helper function to get week dates
-  function getWeekDates(startDate: Date, weekNumber: number) {
+  function getWeekDates(startDate: Date, endDate: Date, weekNumber: number) {
     const start = new Date(startDate);
     start.setDate(start.getDate() + (weekNumber - 1) * 7);
     const end = new Date(start);
     end.setDate(end.getDate() + 6);
     return {
       start: format(start, "dd-MM-yyyy"),
-      end: format(end, "dd-MM-yyyy"),
+      end:
+        end > endDate
+          ? format(endDate, "dd-MM-yyyy")
+          : format(end, "dd-MM-yyyy"),
     };
   }
 
   // Create week headers with break information
   const weekHeaders = Array.from({ length: totalWeeks }, (_, i) => {
     const weekNum = i + 1;
-    const weekDates = getWeekDates(course?.semesters[0]?.startDate, weekNum);
+    const weekDates = getWeekDates(
+      course?.semesters[0]?.startDate!,
+      course.semesters[0]?.endDate!,
+      weekNum
+    );
+
     if (breakWeeks[weekNum]) {
       return `Week ${weekNum} (${weekDates.start} To ${weekDates.end}) BREAK: ${breakWeeks[weekNum]}`;
     }
@@ -372,7 +384,7 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
     records.forEach((record) => {
       const weekNumber = getWeekNumber(
         record.date,
-        course?.semesters[0]?.startDate
+        course?.semesters[0]?.startDate!
       );
 
       // Skip if it's a break week or invalid week
