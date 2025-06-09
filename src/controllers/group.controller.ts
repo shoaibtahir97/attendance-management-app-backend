@@ -49,18 +49,25 @@ const getGroups = asyncHandler(async (req, res, next): Promise<any> => {
   const { page, recordsPerPage, name, id, course } = req.query;
   const pageNum = Number(page) - 1 || 0;
   const recordsPerPageNum = Number(recordsPerPage) || 10;
-  const queryObj: any = {};
+  let queryObj: any = {};
   const queries = { name, _id: id, course };
 
   for (const [key, value] of Object.entries(queries)) {
     if (value) {
       if (key === "name") {
-        queryObj[key] = name?.toString().toUpperCase();
+        queryObj = {
+          $or: [
+            { name: { $regex: name, $options: "i" } },
+            { code: { $regex: name, $options: "i" } },
+          ],
+        };
       } else {
         queryObj[key] = value;
       }
     }
   }
+
+  console.log("queryObj", queryObj);
 
   const totalGroups = await Group.countDocuments();
   const filteredGroups = await Group.countDocuments(queryObj);
