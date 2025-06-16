@@ -7,9 +7,10 @@ import {
 } from "date-fns";
 import ExcelJs, { Anchor } from "exceljs";
 import path from "path";
-import { StudentReportData } from "../../@types/studentReport";
+import { StudentReportData } from "../../@types/reports/studentReport";
 import { Student } from "../../models/student.model";
 import { asyncHandler } from "../../utils/asyncHandler";
+import { reportColors } from "../../utils/reportColors";
 
 const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
   const { studentId } = req.query;
@@ -179,18 +180,6 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
 
   const workbook = new ExcelJs.Workbook();
 
-  const colors = {
-    header: "FFD9E1F2", // Light blue
-    studentInfo: "FFF2F2F2", // Light gray
-    semesterHeader: "FFE2EFDA", // Light green
-    subjectHeader: "FFDEEBF6", // Lighter blue
-    presentCell: "FFC6EFCE", // Light green
-    absentCell: "FFFFC7CE", // Light red
-    noDataCell: "FFFFFFFF", // White
-    totalsRow: "FFBDD7EE", // Medium blue
-    dayHeader: "FFFF6600",
-  };
-
   for (const student of studentReport) {
     const {
       admissionDate,
@@ -230,7 +219,7 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
       c.fill = {
         type: "pattern",
         pattern: "solid",
-        fgColor: { argb: colors.header },
+        fgColor: { argb: reportColors.header },
       };
       c.font = { bold: true, size: 14 };
     });
@@ -251,7 +240,7 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
         c.fill = {
           type: "pattern",
           pattern: "solid",
-          fgColor: { argb: colors.studentInfo },
+          fgColor: { argb: reportColors.studentInfo },
         };
         if (colNumber === 1) c.font = { bold: true };
       });
@@ -263,7 +252,7 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
       c.fill = {
         type: "pattern",
         pattern: "solid",
-        fgColor: { argb: colors.header },
+        fgColor: { argb: reportColors.header },
       };
       c.font = { bold: true, size: 14 };
     });
@@ -279,7 +268,7 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
             c.fill = {
               type: "pattern",
               pattern: "solid",
-              fgColor: { argb: colors.semesterHeader },
+              fgColor: { argb: reportColors.semesterHeader },
             };
             c.font = { bold: true };
           });
@@ -386,7 +375,7 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
           c.fill = {
             type: "pattern",
             pattern: "solid",
-            fgColor: { argb: colors.subjectHeader },
+            fgColor: { argb: reportColors.subjectHeader },
           };
           c.font = { bold: true };
           c.alignment = { horizontal: "center", vertical: "middle" };
@@ -457,7 +446,7 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
                 c.fill = {
                   type: "pattern",
                   pattern: "solid",
-                  fgColor: { argb: colors.subjectHeader },
+                  fgColor: { argb: reportColors.subjectHeader },
                 };
                 c.font = { bold: true };
                 c.alignment = { horizontal: "left" };
@@ -470,10 +459,10 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
                   fgColor: {
                     argb:
                       status === "P"
-                        ? colors.presentCell
+                        ? reportColors.presentCell
                         : status === "A"
-                          ? colors.absentCell
-                          : colors.noDataCell,
+                          ? reportColors.absentCell
+                          : reportColors.noDataCell,
                   },
                 };
               } else if (colNumber > allDates.length + 1) {
@@ -481,7 +470,7 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
                 c.fill = {
                   type: "pattern",
                   pattern: "solid",
-                  fgColor: { argb: colors.totalsRow },
+                  fgColor: { argb: reportColors.totalsRow },
                 };
                 c.font = { bold: true };
               }
@@ -499,7 +488,7 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
       c.fill = {
         type: "pattern",
         pattern: "solid",
-        fgColor: { argb: colors.header },
+        fgColor: { argb: reportColors.header },
       };
       c.font = { bold: true, size: 14 };
     });
@@ -514,7 +503,7 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
       c.fill = {
         type: "pattern",
         pattern: "solid",
-        fgColor: { argb: colors.subjectHeader },
+        fgColor: { argb: reportColors.subjectHeader },
       };
       c.font = { bold: true };
       c.alignment = { horizontal: "center", vertical: "middle" };
@@ -548,7 +537,7 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
             right: { style: "thin" },
           };
 
-          // Alternate row colors
+          // Alternate row reportColors
           if (noteRow.number % 2 === 0) {
             cell.fill = {
               type: "pattern",
