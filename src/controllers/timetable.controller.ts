@@ -57,109 +57,218 @@ const uploadTimeTable = asyncHandler(async (req, res, next): Promise<any> => {
         throw new Error(`All fields must be filled on row ${index + 2}`);
       }
 
-      const [subjectResult, groupResult, teacherResult] = await Promise.all([
-        await Subject.findOne(
-          {
-            $or: [
-              {
-                code: {
-                  $regex: new RegExp(
-                    `^${subject?.trim()?.toLowerCase()}$`,
-                    "i"
-                  ),
+      if (group.includes(",")) {
+        const [subjectResult, teacherResult] = await Promise.all([
+          await Subject.findOne(
+            {
+              $or: [
+                {
+                  code: {
+                    $regex: new RegExp(
+                      `^${subject?.trim()?.toLowerCase()}$`,
+                      "i"
+                    ),
+                  },
                 },
-              },
-              {
-                name: {
-                  $regex: new RegExp(
-                    `^${subject?.trim()?.toLowerCase()}$`,
-                    "i"
-                  ),
+                {
+                  name: {
+                    $regex: new RegExp(
+                      `^${subject?.trim()?.toLowerCase()}$`,
+                      "i"
+                    ),
+                  },
                 },
-              },
-            ],
-          },
-          { _id: 1 }
-        ).exec(),
-        await Group.findOne(
-          {
-            name: {
-              $regex: new RegExp(`^${group?.trim()?.toLowerCase()}$`, "i"),
+              ],
             },
-          },
-          { _id: 1 }
-        ).exec(),
-        await User.findOne(
-          {
-            $or: [
-              {
-                firstName: {
-                  $regex: new RegExp(
-                    `^${teacher?.trim()?.toLowerCase()}$`,
-                    "i"
-                  ),
-                },
-              },
-              {
-                lastName: {
-                  $regex: new RegExp(
-                    `^${teacher?.trim()?.toLowerCase()}$`,
-                    "i"
-                  ),
-                },
-              },
-              {
-                $expr: {
-                  $regexMatch: {
-                    input: { $concat: ["$firstName", " ", "$lastName"] },
-                    regex: new RegExp(
+            { _id: 1 }
+          ).exec(),
+          await User.findOne(
+            {
+              $or: [
+                {
+                  firstName: {
+                    $regex: new RegExp(
                       `^${teacher?.trim()?.toLowerCase()}$`,
                       "i"
                     ),
                   },
                 },
+                {
+                  lastName: {
+                    $regex: new RegExp(
+                      `^${teacher?.trim()?.toLowerCase()}$`,
+                      "i"
+                    ),
+                  },
+                },
+                {
+                  $expr: {
+                    $regexMatch: {
+                      input: { $concat: ["$firstName", " ", "$lastName"] },
+                      regex: new RegExp(
+                        `^${teacher?.trim()?.toLowerCase()}$`,
+                        "i"
+                      ),
+                    },
+                  },
+                },
+              ],
+            },
+            { _id: 1 }
+          ).exec(),
+        ]);
+        const subjectId = subjectResult?._id;
+        const teacherId = teacherResult?._id;
+        if (!subjectId) {
+          throw new Error(
+            `Subject code: ${subject} on row ${index + 2} does not exist`
+          );
+        }
+
+        if (!teacherId) {
+          throw new Error(
+            `Teacher: ${teacher} on row ${index + 2} does not exist`
+          );
+        }
+
+        group.split(",").forEach(async (grp: string) => {
+          const groupResult = await Group.findOne(
+            {
+              name: {
+                $regex: new RegExp(`^${grp?.trim()?.toLowerCase()}$`, "i"),
               },
-            ],
+            },
+            { _id: 1 }
+          )
+            .populate({
+              path: "course",
+              model: "Course",
+              select: "",
+            })
+            .exec();
+          const groupId = groupResult?._id;
+          if (!groupId) {
+            throw new Error(`Group: ${grp} on row ${index + 2} does not exist`);
+          }
+          const newEntry = {
+            dayOfWeek: dayOfWeek?.trim(),
+            subject: subjectId,
+            teacher: teacherId,
+            startTime: convertExcelTime(startTime),
+            endTime: convertExcelTime(endTime),
+            room,
+          };
+          bulkOperations.push({
+            updateOne: {
+              filter: { group: groupId },
+              update: { $push: { entries: newEntry } },
+              upsert: true,
+            },
+          });
+        });
+      } else {
+        const [subjectResult, groupResult, teacherResult] = await Promise.all([
+          await Subject.findOne(
+            {
+              $or: [
+                {
+                  code: {
+                    $regex: new RegExp(
+                      `^${subject?.trim()?.toLowerCase()}$`,
+                      "i"
+                    ),
+                  },
+                },
+                {
+                  name: {
+                    $regex: new RegExp(
+                      `^${subject?.trim()?.toLowerCase()}$`,
+                      "i"
+                    ),
+                  },
+                },
+              ],
+            },
+            { _id: 1 }
+          ).exec(),
+          await Group.findOne(
+            {
+              name: {
+                $regex: new RegExp(`^${group?.trim()?.toLowerCase()}$`, "i"),
+              },
+            },
+            { _id: 1 }
+          ).exec(),
+          await User.findOne(
+            {
+              $or: [
+                {
+                  firstName: {
+                    $regex: new RegExp(
+                      `^${teacher?.trim()?.toLowerCase()}$`,
+                      "i"
+                    ),
+                  },
+                },
+                {
+                  lastName: {
+                    $regex: new RegExp(
+                      `^${teacher?.trim()?.toLowerCase()}$`,
+                      "i"
+                    ),
+                  },
+                },
+                {
+                  $expr: {
+                    $regexMatch: {
+                      input: { $concat: ["$firstName", " ", "$lastName"] },
+                      regex: new RegExp(
+                        `^${teacher?.trim()?.toLowerCase()}$`,
+                        "i"
+                      ),
+                    },
+                  },
+                },
+              ],
+            },
+            { _id: 1 }
+          ).exec(),
+        ]);
+
+        const subjectId = subjectResult?._id;
+        const groupId = groupResult?._id;
+        const teacherId = teacherResult?._id;
+
+        if (!subjectId) {
+          throw new Error(
+            `Subject code: ${subject} on row ${index + 2} does not exist`
+          );
+        }
+        if (groupId === undefined) {
+          throw new Error(`Group: ${group} on row ${index + 2} does not exist`);
+        }
+        if (!teacherId) {
+          throw new Error(
+            `Teacher: ${teacher} on row ${index + 2} does not exist`
+          );
+        }
+
+        const newEntry = {
+          dayOfWeek: dayOfWeek?.trim(),
+          subject: subjectId,
+          teacher: teacherId,
+          startTime: convertExcelTime(startTime),
+          endTime: convertExcelTime(endTime),
+          room,
+        };
+        bulkOperations.push({
+          updateOne: {
+            filter: { group: groupId },
+            update: { $push: { entries: newEntry } },
+            upsert: true,
           },
-          { _id: 1 }
-        ).exec(),
-      ]);
-
-      const subjectId = subjectResult?._id;
-      const groupId = groupResult?._id;
-      const teacherId = teacherResult?._id;
-
-      console.log({ subjectId, groupId, teacherId, index });
-
-      if (!subjectId) {
-        throw new Error(
-          `Subject code: ${subject} on row ${index + 2} does not exist`
-        );
+        });
       }
-      if (groupId === undefined) {
-        throw new Error(`Group: ${group} on row ${index + 2} does not exist`);
-      }
-      if (!teacherId) {
-        throw new Error(
-          `Teacher: ${teacher} on row ${index + 2} does not exist`
-        );
-      }
-
-      const newEntry = {
-        dayOfWeek: dayOfWeek?.trim(),
-        subject: subjectId,
-        teacher: teacherId,
-        startTime: convertExcelTime(startTime),
-        endTime: convertExcelTime(endTime),
-        room,
-      };
-      bulkOperations.push({
-        updateOne: {
-          filter: { group: groupId },
-          update: { $push: { entries: newEntry } },
-          upsert: true,
-        },
-      });
     }
 
     if (bulkOperations.length > 0) {
