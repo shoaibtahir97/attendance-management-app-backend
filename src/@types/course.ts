@@ -1,6 +1,7 @@
-import { Document } from "mongoose";
+import { Document, Types } from "mongoose";
 
 export interface ICourse extends Document {
+  _id?: Types.ObjectId;
   name: string;
   intake: Date;
   type: "BSc" | "HND";

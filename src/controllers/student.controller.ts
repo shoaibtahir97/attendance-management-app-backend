@@ -1,4 +1,5 @@
 import fs from "fs";
+import { Types } from "mongoose";
 import xlsx from "xlsx";
 import { Course } from "../models/course.model";
 import { Group } from "../models/group.model";
@@ -6,6 +7,20 @@ import { Student } from "../models/student.model";
 import { APIResponse } from "../utils/APIResponse";
 import { asyncHandler } from "../utils/asyncHandler";
 import { parseExcelDate } from "../utils/formatDateTime";
+
+interface IStudentData {
+  studentId: string;
+  firstName: string;
+  lastName: string;
+  gender: string;
+  DOB: Date;
+  phone: string;
+  email: string;
+  nationality: string;
+  group: Types.ObjectId;
+  courseName: Types.ObjectId;
+  year: number;
+}
 
 // @desc   Fetch all student
 // @route  GET /api/v1/students
@@ -298,8 +313,9 @@ const registerBulkStudents = asyncHandler(
           Nationality: nationality,
           Group: group,
           Course: course,
-          ["Cohort Date"]: cohortDate,
+          ["Cohort Date"]: intake,
           Year: year,
+          Type: type,
         } = student;
 
         if (
@@ -310,7 +326,7 @@ const registerBulkStudents = asyncHandler(
             gender,
             group,
             course,
-            cohortDate,
+            intake,
             year,
           ].some((field) => field === undefined || field === null)
         ) {
@@ -318,58 +334,52 @@ const registerBulkStudents = asyncHandler(
           throw new Error(`All fields must be filled on row ${index + 2}`);
         }
 
-        let parsedCohortDate = parseExcelDate(student["Cohort Date"]);
+        let parsedCohortDate = parseExcelDate(intake);
 
         // Normalize cohortStartDate to store only the date part
-        const normalizedCohortDate = new Date(parsedCohortDate!)
-          .toISOString()
-          .split("T")[0];
+        const normalizedCohortDate = new Date(parsedCohortDate!);
 
-        // Get or Create Course
-        const existingCourse = await Course.findOneAndUpdate(
-          {
-            name: {
-              $regex: new RegExp(`^${course?.trim()?.toLowerCase()}$`, "i"),
-            },
-            cohortStartDate: {
-              $gte: new Date(normalizedCohortDate!), // Start of the day
-              $lt: new Date(
-                new Date(normalizedCohortDate!).setDate(
-                  new Date(normalizedCohortDate!).getDate() + 1
-                )
-              ), // End of the day
-            },
-          },
-          {
-            $setOnInsert: {
-              name: course?.trim()?.toLowerCase(), // Set the name directly as a string
-              cohortStartDate: new Date(normalizedCohortDate!), // Store only the date part
-            },
-          },
-          { upsert: true, new: true }
-        ).exec();
+        const cohortMonthStart = new Date(normalizedCohortDate);
+        cohortMonthStart.setUTCDate(1); // First day of the month
+        cohortMonthStart.setUTCHours(0, 0, 0, 0);
 
-        // Get or Create Group
-        const existingGroup = await Group.findOneAndUpdate(
-          {
-            name: {
-              $regex: new RegExp(`^${group?.trim()?.toLowerCase()}$`, "i"),
-            },
+        const existingCourse = await Course.findOne({
+          name: {
+            $regex: new RegExp(`^${course?.trim()?.toLowerCase()}$`, "i"),
           },
-          {
-            $setOnInsert: {
-              name: group?.trim()?.toLowerCase(), // Set the name directly as a string
-              course: existingCourse._id, // Use the existing course ID
-            },
+          intake: cohortMonthStart,
+        });
+
+        if (!existingCourse) {
+          res.status(400);
+          throw new Error(`Course not found at row ${index + 2}`);
+        }
+
+        const existingGroup = await Group.findOne({
+          name: {
+            $regex: new RegExp(`^${group?.trim()?.toLowerCase()}$`, "i"),
           },
-          { upsert: true, new: true }
-        );
+        });
+
+        if (!existingGroup) {
+          res.status(400);
+          throw new Error(`Group not found at row ${index + 2}`);
+        }
+
+        const isStudentRegistered = await Student?.findOne({
+          $or: [{ email }, { phone }, { studentId }],
+        });
+
+        if (isStudentRegistered) {
+          res.status(409);
+          throw new Error(`Student already registered at row ${index + 2}`);
+        }
 
         let dobDate = parseExcelDate(dob);
 
         // Prepare the student data
-        const studentUpdatedData = {
-          studentId: studentId,
+        const studentUpdatedData: IStudentData = {
+          studentId,
           firstName,
           lastName,
           gender,
@@ -388,7 +398,7 @@ const registerBulkStudents = asyncHandler(
                   ? 2
                   : year?.toLowerCase()?.trim() === "third year"
                     ? 3
-                    : null,
+                    : 0,
         };
 
         bulkOperations.push({
@@ -420,6 +430,7 @@ const registerBulkStudents = asyncHandler(
     }
   }
 );
+
 // @desc Get Student List
 // @route GET api/v1/students/list
 // @access Private/Admin
