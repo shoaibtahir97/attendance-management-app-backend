@@ -31,7 +31,7 @@ const studentSchema = new Schema<IStudent>(
       type: String,
       required: true,
     },
-    studentId: { type: String },
+    studentId: { type: String, unique: true },
     DOB: {
       type: Date,
     },
