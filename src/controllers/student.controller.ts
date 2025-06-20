@@ -152,9 +152,7 @@ const registerStudent = asyncHandler(async (req, res, next): Promise<any> => {
       firstName,
       lastName,
       studentId,
-      phone,
       email,
-      DOB,
       group,
       courseName,
       gender,
@@ -168,7 +166,7 @@ const registerStudent = asyncHandler(async (req, res, next): Promise<any> => {
 
   // Check if the student already exist in DB
   const isStudentRegistered = await Student?.findOne({
-    $or: [{ email }, { phone }, { studentId }],
+    $or: [{ email }, { studentId }],
   });
 
   if (isStudentRegistered) {
@@ -367,7 +365,7 @@ const registerBulkStudents = asyncHandler(
         }
 
         const isStudentRegistered = await Student?.findOne({
-          $or: [{ email }, { phone }, { studentId }],
+          $or: [{ email }, { studentId }],
         });
 
         if (isStudentRegistered) {
