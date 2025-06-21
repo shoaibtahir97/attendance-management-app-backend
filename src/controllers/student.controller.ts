@@ -443,8 +443,6 @@ const registerBulkStudents = asyncHandler(
         });
       }
 
-      console.log("bulkOperations", bulkOperations.length);
-
       if (bulkOperations.length > 0) {
         await Student.bulkWrite(bulkOperations);
 
