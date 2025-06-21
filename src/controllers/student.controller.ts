@@ -353,10 +353,14 @@ const registerBulkStudents = asyncHandler(
 
         if (
           [
+            studentId,
             firstName,
             lastName,
+            dob,
+            phone,
             email,
             gender,
+            nationality,
             group,
             course,
             intake,
@@ -417,9 +421,9 @@ const registerBulkStudents = asyncHandler(
           lastName,
           gender,
           DOB: dobDate || new Date("1970-01-01"),
-          phone: phone.toString(),
+          phone: phone ? phone?.toString() : "",
           email,
-          nationality,
+          nationality: nationality ?? "",
           group: existingGroup._id,
           courseName: existingCourse._id,
           year:
