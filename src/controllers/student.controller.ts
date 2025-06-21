@@ -22,6 +22,21 @@ interface IStudentData {
   year: number;
 }
 
+interface ExcelStudentData {
+  "Student ID": number;
+  "First name": string;
+  "Last name": string;
+  DOB: number;
+  Phone: number;
+  Email: string;
+  Gender: string;
+  Nationality: string;
+  Group: string;
+  Course: string;
+  "Cohort Date": number;
+  Year: string;
+}
+
 // @desc   Fetch all student
 // @route  GET /api/v1/students
 // @access Private
@@ -268,7 +283,7 @@ const registerBulkStudents = asyncHandler(
     const workbook = xlsx.readFile(file);
     const sheetName = workbook?.SheetNames[0];
     const sheet = workbook.Sheets[sheetName!];
-    const studentData: any = xlsx.utils.sheet_to_json(sheet!);
+    const studentData: ExcelStudentData[] = xlsx.utils.sheet_to_json(sheet!);
 
     const requiredColumns = [
       "Student ID",
@@ -285,7 +300,7 @@ const registerBulkStudents = asyncHandler(
       "Year",
     ];
 
-    const firstRow = studentData[0];
+    const firstRow = studentData[0]!;
 
     const missingColumns = requiredColumns.filter(
       (column) => !(column in firstRow)
@@ -299,6 +314,27 @@ const registerBulkStudents = asyncHandler(
 
     try {
       const bulkOperations = [];
+
+      const duplicateStudentIds = studentData
+        .map((student) => student["Student ID"])
+        .filter((studentId, index, arr) => arr.indexOf(studentId) !== index);
+
+      if (duplicateStudentIds.length > 0) {
+        res.status(400);
+        throw new Error(
+          `Duplicate Student Id found: ${duplicateStudentIds.join()}`
+        );
+      }
+
+      const duplicateEmails = studentData
+        .map((student) => student.Email.toLowerCase().trim())
+        .filter((email, index, arr) => arr.indexOf(email) !== index);
+
+      if (duplicateEmails.length > 0) {
+        res.status(400);
+        throw new Error(`Duplicate Emails found: ${duplicateEmails.join()}`);
+      }
+
       for (const [index, student] of studentData.entries()) {
         let {
           ["Student ID"]: studentId,
@@ -313,7 +349,6 @@ const registerBulkStudents = asyncHandler(
           Course: course,
           ["Cohort Date"]: intake,
           Year: year,
-          Type: type,
         } = student;
 
         if (
@@ -377,12 +412,12 @@ const registerBulkStudents = asyncHandler(
 
         // Prepare the student data
         const studentUpdatedData: IStudentData = {
-          studentId,
+          studentId: studentId.toString(),
           firstName,
           lastName,
           gender,
           DOB: dobDate || new Date("1970-01-01"),
-          phone,
+          phone: phone.toString(),
           email,
           nationality,
           group: existingGroup._id,
