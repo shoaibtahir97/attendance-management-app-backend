@@ -190,7 +190,6 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
 
   const groups = await Group.find({ course: courseId }).lean();
   const groupIds = groups.map((group) => group._id);
-  console.log({ groups, groupIds });
 
   // Get student and attendance data
   const students: IStudent[] = await Student.find({
