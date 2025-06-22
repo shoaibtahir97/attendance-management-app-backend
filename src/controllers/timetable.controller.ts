@@ -3,7 +3,7 @@ import fs from "fs";
 import xlsx from "xlsx";
 import { Group } from "../models/group.model";
 import { Subject } from "../models/subject.model";
-import { TimeTable } from "../models/timeTable.model";
+import { TimeTable, TimeTableDocument } from "../models/timeTable.model";
 import { User } from "../models/user.model";
 import { APIResponse } from "../utils/APIResponse";
 import { asyncHandler } from "../utils/asyncHandler";
@@ -399,21 +399,6 @@ const getAllTimeTables = asyncHandler(async (req, res, next): Promise<any> => {
           teacher: {
             firstName: "$entries.teacher.firstName",
             lastName: "$entries.teacher.lastName",
-            // $cond: {
-            //   if: {
-            //     $gt: [{ $size: "$coverClass" }, 0],
-            //   },
-            //   then: {
-            //     firstName: {
-            //       $arrayElemAt: ["$coverClass.coverTeacher.firstName", 0],
-            //     },
-            //     lastName: {
-            //       $arrayElemAt: ["$coverClass.coverTeacher.lastName", 0],
-            //     },
-            //   },
-            //   else: {
-            // },
-            // },
           },
         },
       },
@@ -421,7 +406,7 @@ const getAllTimeTables = asyncHandler(async (req, res, next): Promise<any> => {
 
     res.json(new APIResponse(200, timeTables));
   } else {
-    const timeTables = await TimeTable.find({})
+    const timeTables: TimeTableDocument[] = await TimeTable.find({})
       .populate({ path: "entries.subject", select: "name", model: "Subject" })
       .populate({
         path: "entries.teacher",
@@ -430,15 +415,36 @@ const getAllTimeTables = asyncHandler(async (req, res, next): Promise<any> => {
       })
       .populate({
         path: "group",
-        select: "name",
+        select: "name ",
         model: "Group",
         populate: {
           path: "course",
-          select: "cohortStartDate cohortEndDate",
+          select: "name semesters -_id",
           model: "Course",
         },
       });
-    res.json(new APIResponse(200, timeTables));
+
+    const updatedData = timeTables.map((timetable: any) => {
+      const currentSemester = timetable.group.course.semesters?.find(
+        (semester: any) => {
+          return (
+            todayDate >= semester.startDate && todayDate <= semester.endDate
+          );
+        }
+      );
+
+      return {
+        entries: timetable.entries,
+        group: {
+          name: timetable.group.name,
+          _id: timetable.group._id,
+          cohortStartDate: currentSemester?.startDate,
+          cohortEndDate: currentSemester?.endDate,
+        },
+      };
+    });
+
+    res.json(new APIResponse(200, updatedData));
   }
 });
 
