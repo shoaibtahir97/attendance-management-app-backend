@@ -42,4 +42,28 @@ const getBreakWeeks = (semester: any, totalWeeks: number) => {
   return breakWeeks;
 };
 
-export { getBreakWeeks, getWeekDates };
+const usedNames = new Set<string>();
+
+const generateSheetName = (
+  courseName: string,
+  semester: number,
+  year: number,
+  index: number
+): string => {
+  const baseName = `${courseName}-S${semester}-Y${year}-${index + 1}`;
+  const cleanName = baseName.replace(/[\\\/\*\[\]\:\?]/g, "");
+
+  let finalName = cleanName.substring(0, 31);
+  let counter = 1;
+
+  while (usedNames.has(finalName)) {
+    const suffix = `-${counter++}`;
+    const base = cleanName.substring(0, 31 - suffix.length);
+    finalName = `${base}${suffix}`;
+  }
+
+  usedNames.add(finalName);
+  return finalName;
+};
+
+export { generateSheetName, getBreakWeeks, getWeekDates };
