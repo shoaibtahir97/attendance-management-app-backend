@@ -2,6 +2,7 @@ import dayjs from "dayjs";
 import { Course } from "../models/course.model";
 import { Group } from "../models/group.model";
 import { Student } from "../models/student.model";
+import { TimeTable } from "../models/timeTable.model";
 import { APIResponse } from "../utils/APIResponse";
 import { asyncHandler } from "../utils/asyncHandler";
 
@@ -194,8 +195,14 @@ const deleteCourse = asyncHandler(async (req, res, next): Promise<any> => {
     throw new Error("Resource not found");
   }
 
-  await Group.deleteMany({ course: deletedCourse._id });
+  const groupsToDelete = await Group.find({ course: deletedCourse._id }).select(
+    "_id"
+  );
+  const groupIds = groupsToDelete.map((group) => group._id);
+
+  await Group.deleteMany({ _id: { $in: groupIds } });
   await Student.deleteMany({ courseName: deletedCourse._id });
+  await TimeTable.deleteMany({ group: { $in: groupIds } });
 
   res.json(new APIResponse(200, null, "Course deleted successfully"));
 });
