@@ -188,6 +188,11 @@ const getGroupsList = asyncHandler(async (req, res, next): Promise<any> => {
   res.json(new APIResponse(200, response));
 });
 
+// @desc Delete Groups
+// @route DELETE /api/v1/groups/list
+// @access Private
+// const
+
 export {
   createGroup,
   getGroupById,
