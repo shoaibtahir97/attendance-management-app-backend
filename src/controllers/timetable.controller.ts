@@ -440,6 +440,7 @@ const getAllTimeTables = asyncHandler(async (req, res, next): Promise<any> => {
           _id: timetable.group._id,
           cohortStartDate: currentSemester?.startDate,
           cohortEndDate: currentSemester?.endDate,
+          course: timetable.group.course.name,
         },
       };
     });
