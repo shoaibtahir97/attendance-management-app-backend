@@ -191,7 +191,17 @@ const getGroupsList = asyncHandler(async (req, res, next): Promise<any> => {
 // @desc Delete Groups
 // @route DELETE /api/v1/groups/list
 // @access Private
-// const
+// const deleteGroup = asyncHandler(async (req, res, next): Promise<any> => {
+//   const groupIds = req.body.groupIds;
+
+//   if (groupIds.length === 0) {
+//     res.status(404);
+//     throw new Error("Group IDs not found");
+//   }
+
+//   const groupIds = await Group.
+
+// });
 
 export {
   createGroup,
