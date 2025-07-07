@@ -7,7 +7,7 @@ export interface IRepeatingSubjects {
   repeatSemester: number;
   repeatGroup: Types.ObjectId;
   hasPassed: boolean;
-  passedAt: Date;
+  passedAt: Date | null;
 }
 
 export interface IYearBackHistory {

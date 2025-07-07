@@ -503,6 +503,70 @@ const deleteStudent = asyncHandler(async (req, res, next) => {
   res.json(new APIResponse(200, null, "Students deleted successfully"));
 });
 
+// @desc Mark Repeating Attendance
+// @route POST api/v1/students/:id/repeatsubjects
+// @access Private/Admin
+const studentRepeatSubject = asyncHandler(async (req, res, next) => {
+  const studentId = req.params.id;
+  const { subjectId, repeatYear, repeatSemester, repeatGroup } = req.body;
+
+  const student = await Student.findById(studentId);
+  if (!studentId) {
+    res.status(400);
+    throw new Error("Student not found");
+  }
+  const alreadyRepeatingSubject = student?.repeatingSubjects.find(
+    (repSub) => repSub.subject.toString() === subjectId && !repSub.hasPassed
+  );
+
+  if (alreadyRepeatingSubject) {
+    res.status(400);
+    throw new Error("Student is already repeating this subject");
+  }
+
+  student?.repeatingSubjects.push({
+    subject: subjectId,
+    hasPassed: false,
+    passedAt: null,
+    repeatGroup,
+    repeatYear,
+    repeatSemester,
+  });
+
+  await student?.save();
+
+  res.json(new APIResponse(200, null, "Subject added to repeating list"));
+});
+
+// @desc Mark Repeating Attendance
+// @route PATCH api/v1/students/:id/repeatsubjects/passed
+// @access Private/Admin
+const markRepeatSubjectPass = asyncHandler(async (req, res, next) => {
+  const studentId = req.params.id;
+  const { subjectId } = req.query;
+
+  const student = await Student.findOneAndUpdate(
+    {
+      _id: studentId,
+      "repeatingSubjects.subject": subjectId,
+      "repeatingSubjects.hasPassed": false,
+    },
+    {
+      $set: {
+        "repeatingSubjects.$.hasPassed": true,
+        "repeatingSubjects.$.passedAt": new Date(),
+      },
+    },
+    { new: true }
+  );
+  if (!student) {
+    res.status(400);
+    throw new Error("Student not found");
+  }
+
+  res.json(new APIResponse(200, null, "Subject marked as passed"));
+});
+
 // async function moveStudentsToNextSemesterOrYear() {
 //   const currentDate = new Date();
 
@@ -579,14 +643,15 @@ const deleteStudent = asyncHandler(async (req, res, next) => {
 //     }
 //   }
 // }
-
 export {
   deleteStudent,
   getStudentById,
   getStudents,
   getStudentsList,
+  markRepeatSubjectPass,
   registerBulkStudents,
   registerStudent,
+  studentRepeatSubject,
   toggleStudentStatus,
   updateStudent,
 };

@@ -4,8 +4,10 @@ import {
   getStudentById,
   getStudents,
   getStudentsList,
+  markRepeatSubjectPass,
   registerBulkStudents,
   registerStudent,
+  studentRepeatSubject,
   toggleStudentStatus,
   updateStudent,
 } from "../controllers/student.controller.js";
@@ -37,4 +39,9 @@ router
   .put(protect, admin, updateStudent)
   .patch(protect, admin, toggleStudentStatus);
 
+router.route("/:id/repeatsubjects").post(protect, admin, studentRepeatSubject);
+
+router
+  .route("/:id/repeatsubjects/passed")
+  .patch(protect, admin, markRepeatSubjectPass);
 export default router;
