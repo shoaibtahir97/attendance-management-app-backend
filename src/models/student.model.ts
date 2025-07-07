@@ -5,9 +5,9 @@ export interface IRepeatingSubjects {
   subject: Types.ObjectId;
   repeatYear: number;
   repeatSemester: number;
-  repeatGroup: Types.ObjectId;
+  group: Types.ObjectId;
   hasPassed: boolean;
-  passedAt: Date | null;
+  lastUpdated: Date | null;
 }
 
 export interface IYearBackHistory {
@@ -92,9 +92,9 @@ const studentSchema = new Schema<IStudent>(
         subject: { type: Schema.Types.ObjectId, ref: "Subject" },
         repeatYear: { type: Number, required: true },
         repeatSemester: { type: Number, required: true },
-        repeatGroup: { type: Schema.Types.ObjectId, ref: "Group" },
+        group: { type: Schema.Types.ObjectId, ref: "Group" },
         hasPassed: { type: Boolean, default: false },
-        passedAt: { type: Date, default: null },
+        lastUpdated: { type: Date, default: null },
       },
     ],
     originalCourseBatch: { type: Schema.Types.ObjectId, ref: "Course" },

@@ -508,7 +508,7 @@ const deleteStudent = asyncHandler(async (req, res, next) => {
 // @access Private/Admin
 const studentRepeatSubject = asyncHandler(async (req, res, next) => {
   const studentId = req.params.id;
-  const { subjectId, repeatYear, repeatSemester, repeatGroup } = req.body;
+  const { subject, repeatYear, repeatSemester, group } = req.body;
 
   const student = await Student.findById(studentId);
   if (!studentId) {
@@ -516,7 +516,7 @@ const studentRepeatSubject = asyncHandler(async (req, res, next) => {
     throw new Error("Student not found");
   }
   const alreadyRepeatingSubject = student?.repeatingSubjects.find(
-    (repSub) => repSub.subject.toString() === subjectId && !repSub.hasPassed
+    (repSub) => repSub.subject.toString() === subject && !repSub.hasPassed
   );
 
   if (alreadyRepeatingSubject) {
@@ -525,10 +525,10 @@ const studentRepeatSubject = asyncHandler(async (req, res, next) => {
   }
 
   student?.repeatingSubjects.push({
-    subject: subjectId,
+    subject,
     hasPassed: false,
-    passedAt: null,
-    repeatGroup,
+    lastUpdated: new Date(),
+    group,
     repeatYear,
     repeatSemester,
   });
@@ -538,23 +538,23 @@ const studentRepeatSubject = asyncHandler(async (req, res, next) => {
   res.json(new APIResponse(200, null, "Subject added to repeating list"));
 });
 
-// @desc Mark Repeating Attendance
+// @desc Update Status of Repeating Subject
 // @route PATCH api/v1/students/:id/repeatsubjects/passed
 // @access Private/Admin
-const markRepeatSubjectPass = asyncHandler(async (req, res, next) => {
+const toggleRepeatSubjectStatus = asyncHandler(async (req, res, next) => {
   const studentId = req.params.id;
-  const { subjectId } = req.query;
+  const { subject, hasPassed } = req.body;
 
   const student = await Student.findOneAndUpdate(
     {
       _id: studentId,
-      "repeatingSubjects.subject": subjectId,
-      "repeatingSubjects.hasPassed": false,
+      "repeatingSubjects.subject": subject,
+      "repeatingSubjects.hasPassed": hasPassed,
     },
     {
       $set: {
-        "repeatingSubjects.$.hasPassed": true,
-        "repeatingSubjects.$.passedAt": new Date(),
+        "repeatingSubjects.$.hasPassed": hasPassed,
+        "repeatingSubjects.$.lastUpdated": new Date(),
       },
     },
     { new: true }
@@ -648,10 +648,10 @@ export {
   getStudentById,
   getStudents,
   getStudentsList,
-  markRepeatSubjectPass,
   registerBulkStudents,
   registerStudent,
   studentRepeatSubject,
+  toggleRepeatSubjectStatus,
   toggleStudentStatus,
   updateStudent,
 };
