@@ -508,13 +508,49 @@ const deleteStudent = asyncHandler(async (req, res, next) => {
 // @access Private/Admin
 const studentRepeatSubject = asyncHandler(async (req, res, next) => {
   const studentId = req.params.id;
-  const { subject, repeatYear, repeatSemester, group } = req.body;
+  const {
+    subject,
+    // repeatYear, repeatSemester,
+    group,
+  } = req.body;
 
   const student = await Student.findById(studentId);
   if (!studentId) {
-    res.status(400);
+    res.status(404);
     throw new Error("Student not found");
   }
+
+  const groupData = await Group.findById(group);
+  if (!groupData) {
+    res.status(404);
+    throw new Error("Group not found");
+  }
+
+  if (groupData.course?.toString() === student?.courseName.toString()) {
+    res.status(400);
+    throw new Error(
+      "Group of same course cannot be assigned for failed subject."
+    );
+  }
+
+  const course = await Course.findById(student?.courseName).lean();
+
+  if (!course) {
+    res.status(404);
+    throw new Error("Course not found");
+  }
+
+  const allCourseSubjects = course.semesters.flatMap((semester) =>
+    semester.modules.map((module) => module.name.toString())
+  );
+
+  console.log("allCourseSubjects", allCourseSubjects);
+
+  if (!allCourseSubjects.includes(subject)) {
+    res.status(404);
+    throw new Error("Subject not found in enrolled course");
+  }
+
   const alreadyRepeatingSubject = student?.repeatingSubjects.find(
     (repSub) => repSub.subject.toString() === subject && !repSub.hasPassed
   );
@@ -529,8 +565,8 @@ const studentRepeatSubject = asyncHandler(async (req, res, next) => {
     hasPassed: false,
     lastUpdated: new Date(),
     group,
-    repeatYear,
-    repeatSemester,
+    // repeatYear,
+    // repeatSemester,
   });
 
   await student?.save();

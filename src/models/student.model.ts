@@ -3,8 +3,6 @@ import { INote } from "./notes.model";
 
 export interface IRepeatingSubjects {
   subject: Types.ObjectId;
-  repeatYear: number;
-  repeatSemester: number;
   group: Types.ObjectId;
   hasPassed: boolean;
   lastUpdated: Date | null;
@@ -90,8 +88,8 @@ const studentSchema = new Schema<IStudent>(
     repeatingSubjects: [
       {
         subject: { type: Schema.Types.ObjectId, ref: "Subject" },
-        repeatYear: { type: Number, required: true },
-        repeatSemester: { type: Number, required: true },
+        // repeatYear: { type: Number, required: true },
+        // repeatSemester: { type: Number, required: true },
         group: { type: Schema.Types.ObjectId, ref: "Group" },
         hasPassed: { type: Boolean, default: false },
         lastUpdated: { type: Date, default: null },
