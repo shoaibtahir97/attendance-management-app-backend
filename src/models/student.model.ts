@@ -1,6 +1,20 @@
 import { Document, model, Schema, Types } from "mongoose";
 import { INote } from "./notes.model";
 
+export interface IRepeatingSubjects {
+  _id?: Types.ObjectId;
+  subject: Types.ObjectId;
+  group: Types.ObjectId;
+  hasPassed: boolean;
+  lastUpdated: Date | null;
+}
+
+export interface IYearBackHistory {
+  backedAt: Date;
+  newCourseBatch: Types.ObjectId;
+  reason: string;
+}
+
 export interface IStudent extends Document {
   _id: Types.ObjectId;
   firstName: string;
@@ -19,6 +33,10 @@ export interface IStudent extends Document {
   notes: INote[];
   isActive: boolean;
   inActiveSince: Date | null;
+  repeatingSubjects: IRepeatingSubjects[];
+  originalCourseBatch: Types.ObjectId;
+  currentCourseBatch: Types.ObjectId;
+  yearBackHistory: IYearBackHistory[];
 }
 
 const studentSchema = new Schema<IStudent>(
@@ -68,6 +86,25 @@ const studentSchema = new Schema<IStudent>(
     notes: [{ type: Schema.Types.ObjectId, ref: "Note" }],
     isActive: { type: Boolean, default: true },
     inActiveSince: { type: Date, default: null },
+    repeatingSubjects: [
+      {
+        subject: { type: Schema.Types.ObjectId, ref: "Subject" },
+        // repeatYear: { type: Number, required: true },
+        // repeatSemester: { type: Number, required: true },
+        group: { type: Schema.Types.ObjectId, ref: "Group" },
+        hasPassed: { type: Boolean, default: false },
+        lastUpdated: { type: Date, default: null },
+      },
+    ],
+    originalCourseBatch: { type: Schema.Types.ObjectId, ref: "Course" },
+    currentCourseBatch: { type: Schema.Types.ObjectId, ref: "Course" },
+    yearBackHistory: [
+      {
+        backedAt: { type: Date, default: Date.now },
+        newCourseBatch: { type: Schema.Types.ObjectId, ref: "Course" },
+        reason: { type: String },
+      },
+    ],
   },
   { timestamps: true }
 );

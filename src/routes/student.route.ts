@@ -8,7 +8,12 @@ import {
   registerStudent,
   toggleStudentStatus,
   updateStudent,
-} from "../controllers/student.controller.js";
+} from "../controllers/students/student.controller.js";
+import {
+  addStudentRepeatSubject,
+  toggleRepeatSubjectStatus,
+  updateRepeatSubject,
+} from "../controllers/students/studentSubjectRepeat.controller.js";
 import { admin, protect } from "../middlewares/auth.middleware.js";
 import { upload } from "../middlewares/multer.middleware.js";
 
@@ -37,4 +42,12 @@ router
   .put(protect, admin, updateStudent)
   .patch(protect, admin, toggleStudentStatus);
 
+router
+  .route("/:id/repeatsubjects")
+  .post(protect, admin, addStudentRepeatSubject)
+  .put(protect, admin, updateRepeatSubject);
+
+router
+  .route("/:id/repeatsubjects/passed")
+  .patch(protect, admin, toggleRepeatSubjectStatus);
 export default router;

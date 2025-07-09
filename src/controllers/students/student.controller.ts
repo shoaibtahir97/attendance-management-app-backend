@@ -1,12 +1,12 @@
 import fs from "fs";
 import { Types } from "mongoose";
 import xlsx from "xlsx";
-import { Course } from "../models/course.model";
-import { Group } from "../models/group.model";
-import { Student } from "../models/student.model";
-import { APIResponse } from "../utils/APIResponse";
-import { asyncHandler } from "../utils/asyncHandler";
-import { parseExcelDate } from "../utils/formatDateTime";
+import { Course } from "../../models/course.model";
+import { Group } from "../../models/group.model";
+import { Student } from "../../models/student.model";
+import { APIResponse } from "../../utils/APIResponse";
+import { asyncHandler } from "../../utils/asyncHandler";
+import { parseExcelDate } from "../../utils/formatDateTime";
 
 interface IStudentData {
   studentId: string;
@@ -41,7 +41,8 @@ interface ExcelStudentData {
 // @route  GET /api/v1/students
 // @access Private
 const getStudents = asyncHandler(async (req, res): Promise<any> => {
-  const { page, recordsPerPage, studentId, name, group, course } = req.query;
+  const { page, recordsPerPage, studentId, name, group, course, isRepeating } =
+    req.query;
   const pageNum = Number(page) - 1 || 0;
   const recordsPerPageNum = Number(recordsPerPage) || 10;
   const queries = { studentId, group, course };
@@ -132,6 +133,16 @@ const getStudentById = asyncHandler(async (req, res, next): Promise<any> => {
         model: "User",
         select: "firstName lastName -_id",
       },
+    })
+    .populate({
+      path: "repeatingSubjects.subject",
+      model: "Subject",
+      select: "name",
+    })
+    .populate({
+      path: "repeatingSubjects.group",
+      model: "Group",
+      select: "name",
     });
 
   if (student) {
@@ -578,8 +589,6 @@ const deleteStudent = asyncHandler(async (req, res, next) => {
 //       await student.save();
 //     }
 //   }
-// }
-
 export {
   deleteStudent,
   getStudentById,
