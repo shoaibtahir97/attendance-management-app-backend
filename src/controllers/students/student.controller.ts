@@ -1,12 +1,12 @@
 import fs from "fs";
 import { Types } from "mongoose";
 import xlsx from "xlsx";
-import { Course } from "../models/course.model";
-import { Group } from "../models/group.model";
-import { Student } from "../models/student.model";
-import { APIResponse } from "../utils/APIResponse";
-import { asyncHandler } from "../utils/asyncHandler";
-import { parseExcelDate } from "../utils/formatDateTime";
+import { Course } from "../../models/course.model";
+import { Group } from "../../models/group.model";
+import { Student } from "../../models/student.model";
+import { APIResponse } from "../../utils/APIResponse";
+import { asyncHandler } from "../../utils/asyncHandler";
+import { parseExcelDate } from "../../utils/formatDateTime";
 
 interface IStudentData {
   studentId: string;
@@ -41,7 +41,8 @@ interface ExcelStudentData {
 // @route  GET /api/v1/students
 // @access Private
 const getStudents = asyncHandler(async (req, res): Promise<any> => {
-  const { page, recordsPerPage, studentId, name, group, course } = req.query;
+  const { page, recordsPerPage, studentId, name, group, course, isRepeating } =
+    req.query;
   const pageNum = Number(page) - 1 || 0;
   const recordsPerPageNum = Number(recordsPerPage) || 10;
   const queries = { studentId, group, course };
@@ -136,7 +137,7 @@ const getStudentById = asyncHandler(async (req, res, next): Promise<any> => {
     .populate({
       path: "repeatingSubjects.subject",
       model: "Subject",
-      select: "name ",
+      select: "name",
     })
     .populate({
       path: "repeatingSubjects.group",
@@ -145,15 +146,7 @@ const getStudentById = asyncHandler(async (req, res, next): Promise<any> => {
     });
 
   if (student) {
-    const transformedStudent = student.toObject();
-
-    transformedStudent.repeatingSubjects =
-      transformedStudent.repeatingSubjects.map((repSub: any) => ({
-        ...repSub,
-        group: repSub.group.name ?? null,
-        subject: repSub.subject.name ?? null,
-      }));
-    return res.json(new APIResponse(200, transformedStudent));
+    return res.json(new APIResponse(200, student));
   } else {
     res.status(404);
     throw new Error("Resource not found");
@@ -521,107 +514,6 @@ const deleteStudent = asyncHandler(async (req, res, next) => {
   res.json(new APIResponse(200, null, "Students deleted successfully"));
 });
 
-// @desc Mark Repeating Attendance
-// @route POST api/v1/students/:id/repeatsubjects
-// @access Private/Admin
-const studentRepeatSubject = asyncHandler(async (req, res, next) => {
-  const studentId = req.params.id;
-  const { subject, group } = req.body;
-
-  // Check for student exist
-  const student = await Student.findById(studentId);
-  if (!studentId) {
-    res.status(404);
-    throw new Error("Student not found");
-  }
-  // Check for group exist
-  const groupData = await Group.findById(group);
-  if (!groupData) {
-    res.status(404);
-    throw new Error("Group not found");
-  }
-
-  // Checking if the new group assigning is part of the same cohort
-  if (groupData.course?.toString() === student?.courseName.toString()) {
-    res.status(400);
-    throw new Error(
-      "Group of same cohort cannot be assigned for failed subject."
-    );
-  }
-
-  // Checking Course exist
-  const course = await Course.findById(student?.courseName).lean();
-
-  if (!course) {
-    res.status(404);
-    throw new Error("Course not found");
-  }
-
-  // Check if failed subject is part of course
-  const allCourseSubjects = course.semesters.flatMap((semester) =>
-    semester.modules.map((module) => module.name.toString())
-  );
-
-  console.log("allCourseSubjects", allCourseSubjects);
-
-  if (!allCourseSubjects.includes(subject)) {
-    res.status(400);
-    throw new Error("Subject not found in enrolled course");
-  }
-
-  // Checking if subject is already in repeatingSubject array which has not been passed
-  const alreadyRepeatingSubject = student?.repeatingSubjects.find(
-    (repSub) => repSub.subject.toString() === subject && !repSub.hasPassed
-  );
-
-  if (alreadyRepeatingSubject) {
-    res.status(400);
-    throw new Error("Student is already repeating this subject");
-  }
-
-  student?.repeatingSubjects.push({
-    subject,
-    hasPassed: false,
-    lastUpdated: new Date(),
-    group,
-    // repeatYear,
-    // repeatSemester,
-  });
-
-  await student?.save();
-
-  res.json(new APIResponse(200, null, "Subject added to repeating list"));
-});
-
-// @desc Update Status of Repeating Subject
-// @route PATCH api/v1/students/:id/repeatsubjects/passed
-// @access Private/Admin
-const toggleRepeatSubjectStatus = asyncHandler(async (req, res, next) => {
-  const studentId = req.params.id;
-  const { subject, hasPassed } = req.body;
-
-  const student = await Student.findOneAndUpdate(
-    {
-      _id: studentId,
-      "repeatingSubjects.subject": subject,
-      "repeatingSubjects.hasPassed": hasPassed,
-    },
-    {
-      $set: {
-        "repeatingSubjects.$.hasPassed": hasPassed,
-        "repeatingSubjects.$.lastUpdated": new Date(),
-      },
-    },
-    { new: true }
-  );
-  if (!student) {
-    res.status(400);
-    throw new Error("Student not found");
-  }
-
-  res.json(new APIResponse(200, null, "Subject marked as passed"));
-});
-
 // async function moveStudentsToNextSemesterOrYear() {
 //   const currentDate = new Date();
 
@@ -704,8 +596,6 @@ export {
   getStudentsList,
   registerBulkStudents,
   registerStudent,
-  studentRepeatSubject,
-  toggleRepeatSubjectStatus,
   toggleStudentStatus,
   updateStudent,
 };

@@ -2,6 +2,7 @@ import { Document, model, Schema, Types } from "mongoose";
 import { INote } from "./notes.model";
 
 export interface IRepeatingSubjects {
+  _id?: Types.ObjectId;
   subject: Types.ObjectId;
   group: Types.ObjectId;
   hasPassed: boolean;
