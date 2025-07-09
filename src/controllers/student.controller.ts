@@ -132,10 +132,28 @@ const getStudentById = asyncHandler(async (req, res, next): Promise<any> => {
         model: "User",
         select: "firstName lastName -_id",
       },
+    })
+    .populate({
+      path: "repeatingSubjects.subject",
+      model: "Subject",
+      select: "name ",
+    })
+    .populate({
+      path: "repeatingSubjects.group",
+      model: "Group",
+      select: "name",
     });
 
   if (student) {
-    return res.json(new APIResponse(200, student));
+    const transformedStudent = student.toObject();
+
+    transformedStudent.repeatingSubjects =
+      transformedStudent.repeatingSubjects.map((repSub: any) => ({
+        ...repSub,
+        group: repSub.group.name ?? null,
+        subject: repSub.subject.name ?? null,
+      }));
+    return res.json(new APIResponse(200, transformedStudent));
   } else {
     res.status(404);
     throw new Error("Resource not found");
@@ -508,31 +526,30 @@ const deleteStudent = asyncHandler(async (req, res, next) => {
 // @access Private/Admin
 const studentRepeatSubject = asyncHandler(async (req, res, next) => {
   const studentId = req.params.id;
-  const {
-    subject,
-    // repeatYear, repeatSemester,
-    group,
-  } = req.body;
+  const { subject, group } = req.body;
 
+  // Check for student exist
   const student = await Student.findById(studentId);
   if (!studentId) {
     res.status(404);
     throw new Error("Student not found");
   }
-
+  // Check for group exist
   const groupData = await Group.findById(group);
   if (!groupData) {
     res.status(404);
     throw new Error("Group not found");
   }
 
+  // Checking if the new group assigning is part of the same cohort
   if (groupData.course?.toString() === student?.courseName.toString()) {
     res.status(400);
     throw new Error(
-      "Group of same course cannot be assigned for failed subject."
+      "Group of same cohort cannot be assigned for failed subject."
     );
   }
 
+  // Checking Course exist
   const course = await Course.findById(student?.courseName).lean();
 
   if (!course) {
@@ -540,6 +557,7 @@ const studentRepeatSubject = asyncHandler(async (req, res, next) => {
     throw new Error("Course not found");
   }
 
+  // Check if failed subject is part of course
   const allCourseSubjects = course.semesters.flatMap((semester) =>
     semester.modules.map((module) => module.name.toString())
   );
@@ -547,10 +565,11 @@ const studentRepeatSubject = asyncHandler(async (req, res, next) => {
   console.log("allCourseSubjects", allCourseSubjects);
 
   if (!allCourseSubjects.includes(subject)) {
-    res.status(404);
+    res.status(400);
     throw new Error("Subject not found in enrolled course");
   }
 
+  // Checking if subject is already in repeatingSubject array which has not been passed
   const alreadyRepeatingSubject = student?.repeatingSubjects.find(
     (repSub) => repSub.subject.toString() === subject && !repSub.hasPassed
   );
@@ -678,7 +697,6 @@ const toggleRepeatSubjectStatus = asyncHandler(async (req, res, next) => {
 //       await student.save();
 //     }
 //   }
-// }
 export {
   deleteStudent,
   getStudentById,
