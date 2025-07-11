@@ -8,6 +8,8 @@ import { Student } from "../../models/student.model";
 import { APIResponse } from "../../utils/APIResponse";
 import { asyncHandler } from "../../utils/asyncHandler";
 
+// @desc Add Repeating Subject
+// @route POST /api/v1/students/"studentId/repeatsubjects"
 // @access Private/Admin
 const addStudentRepeatSubject = asyncHandler(async (req, res, next) => {
   const studentId = req.params.id;
