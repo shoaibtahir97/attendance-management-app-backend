@@ -1,5 +1,5 @@
 import fs from "fs";
-import { Types } from "mongoose";
+import mongoose, { Types } from "mongoose";
 import xlsx from "xlsx";
 import { Course } from "../../models/course.model";
 import { Group } from "../../models/group.model";
@@ -106,6 +106,72 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
   };
 
   return res.json(new APIResponse(200, response));
+});
+
+const getStudentsV2 = asyncHandler(async (req, res): Promise<any> => {
+  const {
+    page = 1,
+    recordsPerPage = 10,
+    studentId,
+    name,
+    group,
+    course,
+    subject,
+    isRepeating,
+    passStatus,
+  } = req.query;
+
+  const pageNum = Number(page) - 1;
+  const pageSize = Number(recordsPerPage);
+
+  const matchStage: any = {};
+
+  if (studentId) matchStage.studentId = studentId;
+
+  if (course && isRepeating !== "true")
+    matchStage.courseName = new mongoose.Types.ObjectId(course as string);
+
+  if (group && isRepeating !== "true")
+    matchStage.group = new mongoose.Types.ObjectId(group as string);
+
+  if (name) {
+    const regex = new RegExp((name as string).trim(), "i");
+    matchStage.$or = [{ firstName: regex }, { lastName: regex }];
+  }
+
+  if (isRepeating === "true") {
+    const repeatFilter: any = {};
+    if (subject)
+      repeatFilter["repeatingSubjects.subject"] = new Types.ObjectId(
+        subject as string
+      );
+    if (group)
+      repeatFilter["repeatingSubjects.group"] = new Types.ObjectId(
+        group as string
+      );
+    if (passStatus === "passed")
+      repeatFilter["repeatingSubjects.hasPassed"] = true;
+    if (passStatus === "failed")
+      repeatFilter["repeatingSubjects.hasPassed"] = false;
+
+    matchStage["repeatingSubjects.0"] = { $exists: true };
+    Object.assign(matchStage, repeatFilter);
+  }
+
+  const students = await Student.aggregate([
+    {
+      $match: matchStage,
+    },
+    {
+      $lookup: {
+        from: "courses",
+        localField: "courseName",
+        foreignField: "_id",
+        as: "courseInfo",
+      },
+    },
+    { $unwind: { path: "$courseInfo" } },
+  ]);
 });
 
 // @desc   Fetch a single student
