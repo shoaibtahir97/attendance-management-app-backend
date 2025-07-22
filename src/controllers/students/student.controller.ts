@@ -164,14 +164,74 @@ const getStudentsV2 = asyncHandler(async (req, res): Promise<any> => {
     },
     {
       $lookup: {
+        from: "groups",
+        localField: "group",
+        foreignField: "_id",
+        as: "groupInfo",
+      },
+    },
+    {
+      $unwind: { path: "$groupInfo", preserveNullAndEmptyArrays: true },
+    },
+    {
+      $lookup: {
         from: "courses",
         localField: "courseName",
         foreignField: "_id",
         as: "courseInfo",
       },
     },
-    { $unwind: { path: "$courseInfo" } },
+    { $unwind: { path: "$courseInfo", preserveNullAndEmptyArrays: true } },
+    {
+      $addFields: {
+        group: "$groupInfo.name",
+        courseName: "$courseInfo.name",
+        repeatingCount: {
+          $cond: {
+            if: { $isArray: "$repeatingSubjects" },
+            then: { $size: "$repeatingSubjects" },
+            else: 0,
+          },
+        },
+        isRepeating: {
+          $cond: {
+            if: { $isArray: "$repeatingSubjects" },
+            then: { $gt: [{ $size: "$repeatingSubjects" }, 0] },
+            else: false,
+          },
+        },
+      },
+    },
+    {
+      $project: {
+        _id: 1,
+        studentId: 1,
+        firstName: 1,
+        lastName: 1,
+        year: "$currentYear",
+        semester: "$currentSemester",
+        isActive: 1,
+        inActiveSince: 1,
+        group: 1,
+        courseName: 1,
+        isRepeating: 1,
+        repeatingCount: 1,
+      },
+    },
+    {
+      $facet: {
+        data: [{ $skip: pageNum * pageSize }, { $limit: pageSize }],
+        totalCount: [{ $count: "count" }],
+      },
+    },
   ]);
+
+  const response = {
+    students: students[0].data,
+    totalRecordsCount: students[0].totalCount[0]?.count || 0,
+    totalPages: Math.ceil((students[0].totalCount[0]?.count || 0) / pageSize),
+  };
+  return res.json(new APIResponse(200, response));
 });
 
 // @desc   Fetch a single student
@@ -660,6 +720,7 @@ export {
   getStudentById,
   getStudents,
   getStudentsList,
+  getStudentsV2,
   registerBulkStudents,
   registerStudent,
   toggleStudentStatus,
