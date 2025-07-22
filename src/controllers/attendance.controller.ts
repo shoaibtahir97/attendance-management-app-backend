@@ -142,7 +142,7 @@ const deleteAttendance = asyncHandler(async (req, res) => {
 
   if (!deletedAttendance) {
     res.status(400);
-    throw new Error("Attendnace not found");
+    throw new Error("Attendance not found");
   }
   res.json(new APIResponse(200, null, "Attendance reset successfully"));
 });
