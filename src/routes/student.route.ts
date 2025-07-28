@@ -53,4 +53,5 @@ router
 router
   .route("/:id/repeatsubjects/passed")
   .patch(protect, admin, toggleRepeatSubjectStatus);
+
 export default router;
