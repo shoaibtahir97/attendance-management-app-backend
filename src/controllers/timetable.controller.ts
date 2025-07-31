@@ -380,8 +380,6 @@ const getAllTimeTables = asyncHandler(async (req, res, next): Promise<any> => {
         },
       },
     ]);
-    console.log("timeTables", timeTables);
-
     res.json(new APIResponse(200, timeTables));
   } else {
     const timeTables: TimeTableDocument[] = await TimeTable.find({})
