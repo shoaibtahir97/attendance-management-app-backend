@@ -19,7 +19,7 @@ connectDB()
   .then((res) => {
     app.listen(PORT, () => {
       console.log(`App is running on http://localhost:${PORT}`);
-      // keepAlive();
+      keepAlive();
     });
   })
   .catch((err) => {
