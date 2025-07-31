@@ -32,14 +32,34 @@ const getAttendance = asyncHandler(async (req, res): Promise<any> => {
       $gte: startOfDay,
       $lt: endOfDay,
     },
-  }).populate({
-    path: "records.studentId",
-    select: "firstName lastName studentId",
-    model: "Student",
-  });
+  })
+    .populate({
+      path: "records.studentId",
+      select: "firstName lastName studentId repeatingSubjects",
+      model: "Student",
+    })
+    .lean();
 
   if (attendance) {
-    return res.json(new APIResponse(200, attendance));
+    const updatedAttendance = {
+      ...attendance,
+      records: attendance.records.map((record: any) => ({
+        ...record,
+        studentId: {
+          firstName: record.studentId.firstName,
+          lastName: record.studentId.lastName,
+          studentId: record.studentId.studentId,
+          _id: record.studentId._id,
+          isRepeating: record?.studentId?.repeatingSubjects?.some(
+            (repSub: any) =>
+              String(repSub.subject) === String(subject) &&
+              repSub.hasPassed === false
+          ),
+        },
+      })),
+    };
+
+    return res.json(new APIResponse(200, updatedAttendance));
   } else {
     res.status(400);
     throw new Error("Attendance not found");
