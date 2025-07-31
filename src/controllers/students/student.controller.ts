@@ -1,5 +1,5 @@
 import fs from "fs";
-import { Types } from "mongoose";
+import mongoose, { Types } from "mongoose";
 import xlsx from "xlsx";
 import { Course } from "../../models/course.model";
 import { Group } from "../../models/group.model";
@@ -41,18 +41,22 @@ interface ExcelStudentData {
 // @route  GET /api/v1/students
 // @access Private
 const getStudents = asyncHandler(async (req, res): Promise<any> => {
-  const { page, recordsPerPage, studentId, name, group, course, isRepeating } =
-    req.query;
+  const {
+    page,
+    recordsPerPage,
+    studentId,
+    name,
+    group,
+    course,
+    subject,
+    isRepeating,
+    passStatus,
+  } = req.query;
+
   const pageNum = Number(page) - 1 || 0;
   const recordsPerPageNum = Number(recordsPerPage) || 10;
   const queries = { studentId, group, course };
   const queryObj: any = {};
-
-  for (const [key, value] of Object.entries(queries)) {
-    if (value) {
-      queryObj[key] = value;
-    }
-  }
 
   if (name) {
     const queryName = name as string;
@@ -61,8 +65,42 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
         firstName: new RegExp(queryName?.trim()?.toLowerCase(), "i"),
       },
       { lastName: new RegExp(queryName as string, "i") },
-      { parentName: new RegExp(queryName as string, "i") },
     ].filter((condition) => condition !== undefined);
+  }
+
+  if (isRepeating === "true" && subject && group) {
+    const groupId = new mongoose.Types.ObjectId(group as string);
+    const subjectId = new mongoose.Types.ObjectId(subject as string);
+
+    const hasPassed =
+      passStatus === "false" ? false : passStatus === "true" ? true : undefined;
+
+    const baseQuery: any = {};
+    if (groupId) baseQuery.group = groupId;
+    if (studentId) baseQuery.studentId = studentId;
+    if (course) baseQuery.course = course;
+
+    const repeatingMatch: any = {
+      subject: subjectId,
+      group: groupId,
+    };
+
+    if (typeof hasPassed === "boolean") {
+      repeatingMatch.hasPassed = hasPassed;
+    }
+
+    queryObj.$or = [
+      baseQuery,
+      {
+        repeatingSubjects: {
+          $elemMatch: repeatingMatch,
+        },
+      },
+    ];
+  } else {
+    if (studentId) queryObj.studentId = studentId;
+    if (group) queryObj.group = group;
+    if (course) queryObj.course = course;
   }
 
   const totalStudents = await Student.countDocuments();
@@ -94,6 +132,14 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
         inActiveSince: student.inActiveSince,
         group,
         courseName,
+        isRepeating:
+          isRepeating === "true"
+            ? student?.repeatingSubjects?.some(
+                (sub) =>
+                  sub?.hasPassed === false &&
+                  String(sub.subject) === String(subject)
+              )
+            : student.repeatingSubjects.some((sub) => sub.hasPassed === false),
       };
     })
   );
@@ -108,9 +154,6 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
   return res.json(new APIResponse(200, response));
 });
 
-// @desc   Fetch a single student
-// @route  GET /api/v1/students/:id
-// @access Private
 const getStudentById = asyncHandler(async (req, res, next): Promise<any> => {
   const student = await Student.findById(req.params.id)
     .populate({

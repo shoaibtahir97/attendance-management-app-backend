@@ -312,21 +312,38 @@ const getAllTimeTables = asyncHandler(async (req, res, next): Promise<any> => {
           from: "groups",
           localField: "group",
           foreignField: "_id",
-          as: "group",
+          as: "groupInfo",
         },
       },
-      { $unwind: "$group" },
+      { $unwind: "$groupInfo" },
 
       {
         $lookup: {
           from: "courses",
-          localField: "group.course",
+          localField: "groupInfo.course",
           foreignField: "_id",
-          as: "group.course",
+          as: "groupInfo.course",
         },
       },
 
-      { $unwind: "$group.course" },
+      { $unwind: "$groupInfo.course" },
+
+      {
+        $unwind: "$groupInfo.course.semesters",
+      },
+      {
+        $match: {
+          "groupInfo.course.semesters.startDate": { $gte: todayDate },
+          "groupInfo.course.semesters.endDate": { $lte: todayDate },
+        },
+      },
+      {
+        $match: {
+          $expr: {
+            $in: ["$entries.subject", "$groupInfo.course.semesters.modules"],
+          },
+        },
+      },
       {
         $lookup: {
           from: "subjects",
@@ -348,50 +365,10 @@ const getAllTimeTables = asyncHandler(async (req, res, next): Promise<any> => {
       { $unwind: "$entries.teacher" }, // Unwind to get a single teacher object
 
       {
-        $match: {
-          "group.course.cohortStartDate": {
-            $lte: todayDate,
-          },
-          "group.course.cohortEndDate": {
-            $gte: todayDate,
-          },
-        },
-      },
-
-      // {
-      //   $lookup: {
-      //     from: "coverclasses",
-      //     let: { entryId: "$entries._id", todayDate },
-      //     pipeline: [
-      //       {
-      //         $match: {
-      //           $expr: {
-      //             $and: [
-      //               { $eq: ["$timetableEntry", "$$entryId"] },
-      //               { $eq: ["$date", "$$todayDate"] },
-      //             ],
-      //           },
-      //         },
-      //       },
-      //       {
-      //         $lookup: {
-      //           from: "users",
-      //           localField: "coverTeacher",
-      //           foreignField: "_id",
-      //           as: "coverTeacher",
-      //         },
-      //       },
-      //       { $unwind: "$coverTeacher" },
-      //     ],
-      //     as: "coverClass",
-      //   },
-      // },
-
-      {
         $project: {
           _id: 0,
           timetableEntryId: "$entries._id",
-          group: "$group.name",
+          group: "$groupInfo.name",
           subject: "$entries.subject.name",
           startTime: "$entries.startTime",
           endTime: "$entries.endTime",
@@ -403,7 +380,6 @@ const getAllTimeTables = asyncHandler(async (req, res, next): Promise<any> => {
         },
       },
     ]);
-
     res.json(new APIResponse(200, timeTables));
   } else {
     const timeTables: TimeTableDocument[] = await TimeTable.find({})
