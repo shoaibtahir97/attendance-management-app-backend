@@ -4,7 +4,6 @@ import {
   getStudentById,
   getStudents,
   getStudentsList,
-  getStudentsV2,
   registerBulkStudents,
   registerStudent,
   toggleStudentStatus,
@@ -25,8 +24,6 @@ router
   .get(protect, getStudents)
   .post(protect, admin, registerStudent)
   .delete(protect, admin, deleteStudent);
-
-router.route("/v2").get(protect, getStudentsV2);
 
 router.route("/list").get(protect, getStudentsList);
 
