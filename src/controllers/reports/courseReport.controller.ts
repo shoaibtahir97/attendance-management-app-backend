@@ -980,7 +980,7 @@ const getCourseWithSubjectReportV2 = asyncHandler(async (req, res, next) => {
           c.font = { bold: true };
         }
         if (colNumber === 2) {
-          worksheet.mergeCells(worksheetRow.number, 2, worksheetRow.number, 3);
+          worksheet.mergeCells(worksheetRow.number, 2, worksheetRow.number, 4);
           c.alignment = { horizontal: "left" };
         }
       });
@@ -1099,11 +1099,7 @@ const getCourseWithSubjectReportV2 = asyncHandler(async (req, res, next) => {
             }
           });
 
-          // --- UPDATED LOGIC FOR COLUMNS AND HEADERS ---
-
-          // Collect all unique (date, subject) pairs for this semester
-          const uniqueDateSubjectPairs = new Map(); // Key: `${date}_${subjectCode}`, Value: { date: string, subjectCode: string }
-
+          const uniqueDateSubjectPairs = new Map();
           students?.forEach((student) => {
             student.attendance?.forEach((att) => {
               att.statusList?.forEach((status) => {
@@ -1113,14 +1109,13 @@ const getCourseWithSubjectReportV2 = asyncHandler(async (req, res, next) => {
                   uniqueDateSubjectPairs.set(pairKey, {
                     date: dateKey,
                     subjectCode: att.subjectCode,
-                    isBreak: false, // Default to false, check against breaks later
+                    isBreak: false,
                   });
                 }
               });
             });
           });
 
-          // Convert map to array and sort: first by date, then by subject code
           const sortedDateSubjectColumns = Array.from(
             uniqueDateSubjectPairs.values()
           ).sort((a, b) => {
@@ -1131,22 +1126,15 @@ const getCourseWithSubjectReportV2 = asyncHandler(async (req, res, next) => {
             return a.subjectCode.localeCompare(b.subjectCode);
           });
 
-          // Check for breaks for each specific date (not week-based)
           sortedDateSubjectColumns.forEach((pair) => {
-            // Initialize break properties to false and null for each pair
             pair.isBreak = false;
             pair.breakName = null;
-
             if (breaks && breaks.length > 0) {
               breaks.forEach((br) => {
-                // Ensure break dates are valid
-
                 if (!br.startDate || !br.endDate) return;
-
-                // Convert all dates to start-of-day in local time for consistent comparison
                 const classDate = startOfDay(new Date(pair.date));
                 const breakStart = startOfDay(new Date(br.startDate));
-                const breakEnd = endOfDay(new Date(br.endDate)); // Cover entire end day
+                const breakEnd = endOfDay(new Date(br.endDate));
 
                 if (
                   classDate.getTime() <= breakEnd.getTime() &&
@@ -1159,7 +1147,6 @@ const getCourseWithSubjectReportV2 = asyncHandler(async (req, res, next) => {
             }
           });
 
-          // Header Rows: Subject in first row, Date in second row
           const headerRow1Data = [
             "Student ID",
             "First Name",
@@ -1170,24 +1157,32 @@ const getCourseWithSubjectReportV2 = asyncHandler(async (req, res, next) => {
 
           sortedDateSubjectColumns.forEach((pair) => {
             if (pair.isBreak) {
-              // For dates within a break, show break info
               headerRow1Data.push(`BREAK: ${pair.breakName}`);
-              headerRow2Data.push(dayjs(pair.date).format("YYYY-MM-DD")); // Still show the date
+              headerRow2Data.push(dayjs(pair.date).format("YYYY-MM-DD"));
             } else {
               headerRow1Data.push(pair.subjectCode);
               headerRow2Data.push(dayjs(pair.date).format("YYYY-MM-DD"));
             }
           });
 
-          // Add summary headers at the end
           headerRow1Data.push("Total Classes", "Present", "Percentage");
-          headerRow2Data.push("", "", ""); // Empty cells for summary
+          headerRow2Data.push("", "", "");
 
-          // Add header rows with styling
+          // --- UPDATED FREEZE PANE LOGIC ---
+          // Get the row number BEFORE adding the main data headers
+          const startOfDataTableY = (worksheet.lastRow?.number || 0) + 1;
+
+          // Add header rows
           const headerRow1 = worksheet.addRow(headerRow1Data);
           const headerRow2 = worksheet.addRow(headerRow2Data);
 
-          // Style header rows
+          // Define the freeze pane after the headers have been added
+          const freezeYPosition = headerRow2.number;
+          worksheet.views = [
+            { state: "frozen", xSplit: 4, ySplit: freezeYPosition },
+          ];
+          // --- END OF UPDATED FREEZE PANE LOGIC ---
+
           [headerRow1, headerRow2].forEach((row) => {
             row.eachCell((cell) => {
               cell.fill = {
@@ -1205,11 +1200,9 @@ const getCourseWithSubjectReportV2 = asyncHandler(async (req, res, next) => {
             });
           });
 
-          // Apply specific styling for break date columns
-          let colIndexOffset = 4; // Start after DOB
+          let colIndexOffset = 4;
           sortedDateSubjectColumns.forEach((pair) => {
             if (pair.isBreak) {
-              // Apply break styling to both header cells for this column
               worksheet.getCell(headerRow1.number, colIndexOffset + 1).fill = {
                 type: "pattern",
                 pattern: "solid",
@@ -1224,7 +1217,6 @@ const getCourseWithSubjectReportV2 = asyncHandler(async (req, res, next) => {
             colIndexOffset++;
           });
 
-          // Student Rows
           students?.forEach((student) => {
             let totalClasses = 0;
             let presentClasses = 0;
@@ -1235,10 +1227,12 @@ const getCourseWithSubjectReportV2 = asyncHandler(async (req, res, next) => {
               dayjs(student.dateOfBirth).format("YYYY-MM-DD"),
             ];
 
-            const studentAttendanceMap = new Map(); // Key: `${date}_${subjectCode}`
+            const studentAttendanceMap = new Map();
             student.attendance?.forEach((att) => {
               att.statusList?.forEach((status) => {
-                const pairKey = `${dayjs(status.date).format("YYYY-MM-DD")}_${att.subjectCode}`;
+                const pairKey = `${dayjs(status.date).format(
+                  "YYYY-MM-DD"
+                )}_${att.subjectCode}`;
                 studentAttendanceMap.set(
                   pairKey,
                   status.status?.[0]?.toUpperCase() || ""
@@ -1248,7 +1242,6 @@ const getCourseWithSubjectReportV2 = asyncHandler(async (req, res, next) => {
 
             sortedDateSubjectColumns.forEach((pair) => {
               const attendanceDate = dayjs(pair.date).startOf("day");
-              // console.log("breaks", breaks);
               const matchedBreak = breaks?.find((br) => {
                 const breakStart = dayjs(br.startDate).startOf("day");
                 const breakEnd = dayjs(br.endDate).endOf("day");
@@ -1257,13 +1250,10 @@ const getCourseWithSubjectReportV2 = asyncHandler(async (req, res, next) => {
                   attendanceDate.isSameOrBefore(breakEnd)
                 );
               });
-              // console.log("matchedBreak", matchedBreak);
 
               if (matchedBreak) {
-                // If it's a break, set the cell value to the break reason
                 rowData.push(matchedBreak.reason || "Break");
               } else {
-                // Otherwise, get the actual attendance status
                 const pairKey = `${pair.date}_${pair.subjectCode}`;
                 const status = studentAttendanceMap.get(pairKey) || "";
                 rowData.push(status);
@@ -1277,7 +1267,6 @@ const getCourseWithSubjectReportV2 = asyncHandler(async (req, res, next) => {
               }
             });
 
-            // Add summary data
             rowData.push(totalClasses.toString());
             rowData.push(presentClasses.toString());
             rowData.push(
@@ -1288,7 +1277,6 @@ const getCourseWithSubjectReportV2 = asyncHandler(async (req, res, next) => {
 
             const studentRow = worksheet.addRow(rowData);
 
-            // Style student row cells
             studentRow.eachCell((cell, colNumber) => {
               cell.border = {
                 top: { style: "thin" },
@@ -1297,8 +1285,7 @@ const getCourseWithSubjectReportV2 = asyncHandler(async (req, res, next) => {
                 right: { style: "thin" },
               };
 
-              // Calculate the index relative to the attendance columns
-              const attendanceColIndex = colNumber - 1 - 4; // Adjust for 0-indexed and fixed columns
+              const attendanceColIndex = colNumber - 1 - 4;
 
               if (
                 attendanceColIndex >= 0 &&
@@ -1308,16 +1295,12 @@ const getCourseWithSubjectReportV2 = asyncHandler(async (req, res, next) => {
                   sortedDateSubjectColumns[attendanceColIndex];
 
                 if (currentPair.isBreak) {
-                  // If it's a break column, apply break styling and set value to reason
                   cell.fill = {
                     type: "pattern",
                     pattern: "solid",
-                    fgColor: { argb: reportColors.noDataCell }, // Or a specific break cell color
+                    fgColor: { argb: reportColors.noDataCell },
                   };
-                  // The value is already set in rowData.push(matchedBreak.reason || "Break");
-                  // So no need to explicitly set cell.value here
                 } else {
-                  // Not a break column, apply attendance status styling
                   const cellValue = cell.value;
                   if (cellValue === "P") {
                     cell.fill = {
@@ -1338,7 +1321,6 @@ const getCourseWithSubjectReportV2 = asyncHandler(async (req, res, next) => {
                       fgColor: { argb: reportColors.noDataCell },
                     };
                   } else if (cellValue === "") {
-                    // For missing data on non-break days
                     cell.fill = {
                       type: "pattern",
                       pattern: "solid",
@@ -1349,7 +1331,6 @@ const getCourseWithSubjectReportV2 = asyncHandler(async (req, res, next) => {
               }
             });
 
-            // Format summary cells (last 3 columns)
             const summaryStartCol = rowData.length - 2;
             studentRow.getCell(summaryStartCol).fill = {
               type: "pattern",
@@ -1368,31 +1349,23 @@ const getCourseWithSubjectReportV2 = asyncHandler(async (req, res, next) => {
             };
           });
 
-          // Set column widths
           const defaultAttendanceColumnWidth = 10;
           worksheet.columns = [
-            { width: 12 }, // Student ID
-            { width: 15 }, // First Name
-            { width: 15 }, // Last Name
-            { width: 12 }, // DOB
-            // Dynamically set widths for each date-subject column
+            { width: 12 },
+            { width: 15 },
+            { width: 15 },
+            { width: 12 },
             ...Array(sortedDateSubjectColumns.length).fill({
               width: defaultAttendanceColumnWidth,
             }),
-            { width: 12 }, // Total Classes
-            { width: 12 }, // Present
-            { width: 12 }, // Percentage
+            { width: 12 },
+            { width: 12 },
+            { width: 12 },
           ];
 
-          // Freeze panes (header rows and student info columns)
-          worksheet.views = [
-            { state: "frozen", xSplit: 4, ySplit: headerRow2.number }, // Freeze after second header row
-          ];
-
-          // Add borders to the entire data range
           const lastRow = worksheet.lastRow?.number || 0;
           if (lastRow > 0) {
-            for (let r = headerRow1.number; r <= lastRow; r++) {
+            for (let r = startOfDataTableY; r <= lastRow; r++) {
               for (let c = 1; c <= headerRow1Data.length; c++) {
                 const cell = worksheet.getCell(r, c);
                 if (!cell.border) {
@@ -1407,7 +1380,7 @@ const getCourseWithSubjectReportV2 = asyncHandler(async (req, res, next) => {
             }
           }
 
-          worksheet.addRow([]); // spacing between semesters
+          worksheet.addRow([]);
         }
       }
     }
