@@ -10,6 +10,7 @@ import {
   getCourseReport,
   getCourseWithGroupsReport,
   getCourseWithSubjectReport,
+  getCourseWithSubjectReportV2,
 } from "../controllers/reports/courseReport.controller";
 import { getGroupReport } from "../controllers/reports/groupReport.controller";
 import { getStudentReport } from "../controllers/reports/studentReport.controller";
@@ -36,6 +37,7 @@ router
 
 router.route("/course").get(protect, getCourseReport);
 router.route("/coursegroups").get(protect, getCourseWithGroupsReport);
+router.route("/coursegroups/v2").get(protect, getCourseWithSubjectReportV2);
 router.route("/coursesubjects").get(protect, getCourseWithSubjectReport);
 
 // Warning Letter Report
