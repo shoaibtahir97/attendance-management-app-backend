@@ -8,6 +8,7 @@ import {
 import { getAllAttendanceReport } from "../controllers/reports/attendanceReport.controller";
 import {
   getCourseReport,
+  getCourseWithFailedStudentsReport,
   getCourseWithGroupsReport,
   getCourseWithSubjectReport,
   getCourseWithSubjectReportV2,
@@ -39,6 +40,7 @@ router.route("/course").get(protect, getCourseReport);
 router.route("/coursegroups").get(protect, getCourseWithGroupsReport);
 router.route("/coursegroups/v2").get(protect, getCourseWithSubjectReportV2);
 router.route("/coursesubjects").get(protect, getCourseWithSubjectReport);
+router.route("/failedstudents").get(protect, getCourseWithFailedStudentsReport);
 
 // Warning Letter Report
 router.route("/warningletter").get(protect, getWarningLetterReport);
