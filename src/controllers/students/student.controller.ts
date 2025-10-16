@@ -89,12 +89,14 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
       repeatingMatch.hasPassed = hasPassed;
     }
 
-    queryObj.$or = [
+    queryObj.$and = [
       baseQuery,
       {
         repeatingSubjects: {
           $elemMatch: repeatingMatch,
         },
+        currentSemester: { $ne: 0 },
+        group: { $ne: groupId },
       },
     ];
   } else {
