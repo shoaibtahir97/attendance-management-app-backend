@@ -89,13 +89,25 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
       repeatingMatch.hasPassed = hasPassed;
     }
 
+    const noRepeatingSubjectsInGroup: any = {
+      group: groupId,
+      $or: [
+        { repeatingSubjects: { $exists: false } },
+        { repeatingSubjects: { $size: 0 } },
+      ],
+    };
+
+    const repeatingThisSubjectInGroup: any = {
+      repeatingSubjects: { $elemMatch: { repeatingMatch } },
+    };
+
+    const optionalFilters: any = {};
+    if (studentId) optionalFilters.studentId = studentId;
+    if (course) optionalFilters.course = course;
+
     queryObj.$or = [
-      baseQuery,
-      {
-        repeatingSubjects: {
-          $elemMatch: repeatingMatch,
-        },
-      },
+      { ...noRepeatingSubjectsInGroup },
+      { ...repeatingThisSubjectInGroup },
     ];
   } else {
     if (studentId) queryObj.studentId = studentId;

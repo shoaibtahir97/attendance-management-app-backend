@@ -10,6 +10,7 @@ import {
   updateStudent,
 } from "../controllers/students/student.controller.js";
 import {
+  addBulkRepeatSubjects,
   addStudentRepeatSubject,
   toggleRepeatSubjectStatus,
   updateRepeatSubject,
@@ -34,6 +35,15 @@ router
     admin,
     upload.fields([{ name: "registerBulkStudents", maxCount: 1 }]),
     registerBulkStudents
+  );
+
+router
+  .route("/addbulkrepeatsubjects")
+  .post(
+    protect,
+    admin,
+    upload.fields([{ name: "uploadFailedStudents" }]),
+    addBulkRepeatSubjects
   );
 
 router
