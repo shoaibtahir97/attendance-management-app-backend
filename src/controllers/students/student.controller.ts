@@ -1,5 +1,6 @@
 import fs from "fs";
 import mongoose, { Types } from "mongoose";
+import util from "util";
 import xlsx from "xlsx";
 import { Course } from "../../models/course.model";
 import { Group } from "../../models/group.model";
@@ -50,7 +51,7 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
     course,
     subject,
     isRepeating,
-    passStatus,
+    hasPassed: passStatus,
   } = req.query;
 
   const pageNum = Number(page) - 1 || 0;
@@ -75,11 +76,7 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
     const hasPassed =
       passStatus === "false" ? false : passStatus === "true" ? true : undefined;
 
-    const baseQuery: any = {};
-    if (groupId) baseQuery.group = groupId;
-    if (studentId) baseQuery.studentId = studentId;
-    if (course) baseQuery.course = course;
-
+    // Build the $elemMatch object properly
     const repeatingMatch: any = {
       subject: subjectId,
       group: groupId,
@@ -98,23 +95,16 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
     };
 
     const repeatingThisSubjectInGroup: any = {
-      repeatingSubjects: { $elemMatch: { repeatingMatch } },
+      repeatingSubjects: { $elemMatch: repeatingMatch },
     };
 
-    const optionalFilters: any = {};
-    if (studentId) optionalFilters.studentId = studentId;
-    if (course) optionalFilters.course = course;
-
-    queryObj.$or = [
-      { ...noRepeatingSubjectsInGroup },
-      { ...repeatingThisSubjectInGroup },
-    ];
+    queryObj.$or = [noRepeatingSubjectsInGroup, repeatingThisSubjectInGroup];
   } else {
     if (studentId) queryObj.studentId = studentId;
     if (group) queryObj.group = group;
     if (course) queryObj.course = course;
   }
-
+  console.log("queryObj", util.inspect(queryObj, { depth: null }));
   const totalStudents = await Student.countDocuments();
   const filteredStudents = await Student.countDocuments(queryObj);
   const students = await Student.find(queryObj)
