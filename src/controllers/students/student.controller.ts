@@ -1,6 +1,5 @@
 import fs from "fs";
 import mongoose, { Types } from "mongoose";
-import util from "util";
 import xlsx from "xlsx";
 import { Course } from "../../models/course.model";
 import { Group } from "../../models/group.model";
@@ -53,6 +52,7 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
     subject,
     isRepeating,
     hasPassed: passStatus,
+    status,
   } = req.query;
 
   const pageNum = Number(page) - 1 || 0;
@@ -104,8 +104,9 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
     if (studentId) queryObj.studentId = studentId;
     if (group) queryObj.group = group;
     if (course) queryObj.course = course;
+    if (status) queryObj.status = status;
   }
-  console.log("queryObj", util.inspect(queryObj, { depth: null }));
+
   const totalStudents = await Student.countDocuments();
   const filteredStudents = await Student.countDocuments(queryObj);
   const students = await Student.find(queryObj)
