@@ -1,13 +1,11 @@
 import { Router } from "express";
 import {
   deleteStudent,
-  getStudentById,
   getStudents,
   getStudentsList,
   registerBulkStudents,
   registerStudent,
-  toggleStudentStatus,
-  updateStudent,
+  updateStudentsStatus,
 } from "../controllers/students/student.controller.js";
 import {
   addBulkRepeatSubjects,
@@ -37,6 +35,8 @@ router
     registerBulkStudents
   );
 
+router.route("/status").put(protect, admin, updateStudentsStatus);
+
 router
   .route("/addbulkrepeatsubjects")
   .post(
@@ -46,11 +46,11 @@ router
     addBulkRepeatSubjects
   );
 
-router
-  .route("/:id")
-  .get(protect, getStudentById)
-  .put(protect, admin, updateStudent)
-  .patch(protect, admin, toggleStudentStatus);
+// router
+//   .route("/:id")
+//   .get(protect, getStudentById)
+//   .put(protect, admin, updateStudent)
+//   .patch(protect, admin, toggleStudentStatus);
 
 router
   .route("/:id/repeatsubjects")
