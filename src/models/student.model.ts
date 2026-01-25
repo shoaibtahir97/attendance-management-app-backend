@@ -15,6 +15,13 @@ export interface IYearBackHistory {
   reason: string;
 }
 
+export interface IStatusHistory {
+  status: string;
+  changedAt: Date;
+  changedBy: Types.ObjectId;
+  reason: string;
+}
+
 export interface IStudent extends Document {
   _id: Types.ObjectId;
   firstName: string;
@@ -31,13 +38,24 @@ export interface IStudent extends Document {
   nationality: string;
   numOfWarningLettersIssued: Types.ObjectId[];
   notes: INote[];
-  isActive: boolean;
-  inActiveSince: Date | null;
   repeatingSubjects: IRepeatingSubjects[];
   originalCourseBatch: Types.ObjectId;
   currentCourseBatch: Types.ObjectId;
   yearBackHistory: IYearBackHistory[];
+  status: string;
+  statusUpdatedBy: Types.ObjectId;
+  statusUpdatedOn: Date;
+  statusHistory: IStatusHistory[];
 }
+
+export const STUDENT_STATUSES = [
+  "active",
+  "inactive",
+  "graduated",
+  "dropped",
+  "suspended",
+  "withdrawn",
+];
 
 const studentSchema = new Schema<IStudent>(
   {
@@ -84,8 +102,8 @@ const studentSchema = new Schema<IStudent>(
       },
     ],
     notes: [{ type: Schema.Types.ObjectId, ref: "Note" }],
-    isActive: { type: Boolean, default: true },
-    inActiveSince: { type: Date, default: null },
+    // isActive: { type: Boolean, default: true },
+    // inActiveSince: { type: Date, default: null },
     repeatingSubjects: [
       {
         subject: { type: Schema.Types.ObjectId, ref: "Subject" },
@@ -103,6 +121,41 @@ const studentSchema = new Schema<IStudent>(
         backedAt: { type: Date, default: Date.now },
         newCourseBatch: { type: Schema.Types.ObjectId, ref: "Course" },
         reason: { type: String },
+      },
+    ],
+    status: {
+      type: String,
+      enum: STUDENT_STATUSES,
+      default: "active",
+      index: true,
+    },
+    statusUpdatedOn: {
+      type: Date,
+      default: Date.now,
+    },
+    statusUpdatedBy: {
+      type: Schema.Types.ObjectId,
+      default: null,
+      ref: "User",
+    },
+    statusHistory: [
+      {
+        status: {
+          type: String,
+          enum: STUDENT_STATUSES,
+          required: true,
+        },
+        changedAt: {
+          type: Date,
+          default: Date.now,
+        },
+        changedBy: {
+          type: Schema.Types.ObjectId,
+          ref: "User",
+        },
+        reason: {
+          type: String,
+        },
       },
     ],
   },

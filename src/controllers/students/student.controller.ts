@@ -1,10 +1,10 @@
 import fs from "fs";
 import mongoose, { Types } from "mongoose";
-import util from "util";
 import xlsx from "xlsx";
 import { Course } from "../../models/course.model";
 import { Group } from "../../models/group.model";
-import { Student } from "../../models/student.model";
+import { Student, STUDENT_STATUSES } from "../../models/student.model";
+import { User } from "../../models/user.model";
 import { APIResponse } from "../../utils/APIResponse";
 import { asyncHandler } from "../../utils/asyncHandler";
 import { parseExcelDate } from "../../utils/formatDateTime";
@@ -52,6 +52,7 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
     subject,
     isRepeating,
     hasPassed: passStatus,
+    status,
   } = req.query;
 
   const pageNum = Number(page) - 1 || 0;
@@ -103,8 +104,9 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
     if (studentId) queryObj.studentId = studentId;
     if (group) queryObj.group = group;
     if (course) queryObj.course = course;
+    if (status) queryObj.status = status;
   }
-  console.log("queryObj", util.inspect(queryObj, { depth: null }));
+
   const totalStudents = await Student.countDocuments();
   const filteredStudents = await Student.countDocuments(queryObj);
   const students = await Student.find(queryObj)
@@ -123,6 +125,11 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
       ).exec();
       const group = groupName ? groupName.get("name") : null;
       const courseName = course ? course.get("name") : null;
+      const updatedBy = await User.findById(student.statusUpdatedBy, {
+        firstName: 1,
+        lastName: 1,
+      }).exec();
+
       return {
         _id: student._id,
         studentId: student.studentId,
@@ -130,8 +137,11 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
         lastName: student.lastName,
         year: student.currentYear,
         semester: student.currentSemester,
-        isActive: student.isActive,
-        inActiveSince: student.inActiveSince,
+        status: student.status,
+        updatedBy: updatedBy
+          ? `${updatedBy.firstName} ${updatedBy.lastName}`
+          : null,
+        updatedOn: student.statusUpdatedOn,
         group,
         courseName,
         isRepeating:
@@ -285,41 +295,48 @@ const updateStudent = asyncHandler(async (req, res, next): Promise<any> => {
   }
 });
 
-// @desc Toggle Student Status
-// @route PATCH /api/v1/students/:id
+// @desc Update Student Statuses and push into history arrays
+// @route PUT /api/v1/students/status
 // @access Private/Admin
-const toggleStudentStatus = asyncHandler(
+const updateStudentsStatus = asyncHandler(
   async (req, res, next): Promise<any> => {
-    const { isActive } = req.body;
+    const { studentIds, status, reason } = req.body;
 
-    const updatedFields: any = { isActive };
-
-    if (!isActive) {
-      updatedFields.inActiveSince = new Date();
-    } else {
-      updatedFields.inActiveSince = null;
+    if (!studentIds?.length || !status) {
+      res.status(400);
+      throw new Error("studentIds and status are required");
     }
 
-    const student = await Student.findOneAndUpdate(
-      { _id: req.params.id },
-      { ...updatedFields },
+    if (!STUDENT_STATUSES.includes(status)) {
+      res.status(400);
+      throw new Error("Invalid student status");
+    }
+
+    const updatedBy = req.user._id;
+    const now = new Date();
+
+    const result = await Student.updateMany(
+      { _id: { $in: studentIds } },
       {
-        new: true,
+        $set: {
+          status,
+          statusUpdatedAt: now,
+          statusUpdatedBy: updatedBy,
+        },
+        $push: {
+          statusHistory: {
+            status,
+            changedBy: updatedBy,
+            changedAt: now,
+            reason: reason || "",
+          },
+        },
       }
     );
 
-    if (student) {
-      return res.json(
-        new APIResponse(
-          200,
-          student,
-          `${student.isActive ? "Activated" : "Deactivated"} student successfully`
-        )
-      );
-    } else {
-      res.status(404);
-      throw new Error("Resource not found");
-    }
+    return res.json(
+      new APIResponse(200, null, "Student(s) status updated successfully")
+    );
   }
 );
 
@@ -641,6 +658,6 @@ export {
   getStudentsList,
   registerBulkStudents,
   registerStudent,
-  toggleStudentStatus,
   updateStudent,
+  updateStudentsStatus,
 };
