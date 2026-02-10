@@ -1,10 +1,12 @@
 import { Router } from "express";
 import {
   deleteStudent,
+  getStudentById,
   getStudents,
   getStudentsList,
   registerBulkStudents,
   registerStudent,
+  updateStudent,
   updateStudentsStatus,
 } from "../controllers/students/student.controller.js";
 import {
@@ -46,11 +48,10 @@ router
     addBulkRepeatSubjects
   );
 
-// router
-//   .route("/:id")
-//   .get(protect, getStudentById)
-//   .put(protect, admin, updateStudent)
-//   .patch(protect, admin, toggleStudentStatus);
+router
+  .route("/:id")
+  .get(protect, getStudentById)
+  .put(protect, admin, updateStudent);
 
 router
   .route("/:id/repeatsubjects")
