@@ -96,10 +96,18 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
     };
 
     const repeatingThisSubjectInGroup: any = {
-      repeatingSubjects: { $elemMatch: repeatingMatch },
+      $and: [
+        { currentYear: { $ne: 1 } },
+        { repeatingSubjects: { $elemMatch: repeatingMatch } },
+      ],
     };
 
     queryObj.$or = [noRepeatingSubjectsInGroup, repeatingThisSubjectInGroup];
+
+    
+
+
+
   } else {
     if (studentId) queryObj.studentId = studentId;
     if (group) queryObj.group = group;
@@ -146,7 +154,8 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
         courseName,
         isRepeating:
           isRepeating === "true"
-            ? student?.repeatingSubjects?.some(
+            ? student.currentYear !== 1 &&
+              student?.repeatingSubjects?.some(
                 (sub) =>
                   sub?.hasPassed === false &&
                   String(sub.subject) === String(subject)
