@@ -16,7 +16,7 @@ const addStudentRepeatSubject = asyncHandler(async (req, res, next) => {
 
   // Check for student exist
   const student = await Student.findById(studentId);
-  if (!studentId) {
+  if (!student) {
     res.status(404);
     throw new Error("Student not found");
   }
@@ -65,16 +65,19 @@ const addStudentRepeatSubject = asyncHandler(async (req, res, next) => {
     throw new Error("Student is already repeating this subject");
   }
 
-  student?.repeatingSubjects.push({
+  student.repeatingSubjects.push({
     subject,
     hasPassed: false,
     lastUpdated: new Date(),
     group,
-    // repeatYear,
-    // repeatSemester,
   });
 
-  await student?.save();
+  // If student is in the first year, update their assigned group
+  if (student.currentYear === 1) {
+    student.group = group;
+  }
+
+  await student.save();
 
   res.json(new APIResponse(200, null, "Subject added to repeating list"));
 });
