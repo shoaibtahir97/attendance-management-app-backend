@@ -16,7 +16,7 @@ const addStudentRepeatSubject = asyncHandler(async (req, res, next) => {
 
   // Check for student exist
   const student = await Student.findById(studentId);
-  if (!studentId) {
+  if (!student) {
     res.status(404);
     throw new Error("Student not found");
   }
@@ -65,16 +65,26 @@ const addStudentRepeatSubject = asyncHandler(async (req, res, next) => {
     throw new Error("Student is already repeating this subject");
   }
 
-  student?.repeatingSubjects.push({
+  student.repeatingSubjects.push({
     subject,
     hasPassed: false,
     lastUpdated: new Date(),
     group,
-    // repeatYear,
-    // repeatSemester,
   });
 
-  await student?.save();
+  // If student is in the first year, update their assigned group
+  if (student.currentYear === 1) {
+    // Save original course batch if not already saved, then move student
+    // to the repeating batch/course and assign the new group.
+    if (!student.originalCourseBatch) {
+      student.originalCourseBatch = student.courseName as any;
+    }
+    student.currentCourseBatch = (groupData.course as any) || null;
+    student.courseName = (groupData.course as any) || student.courseName;
+    student.group = group;
+  }
+
+  await student.save();
 
   res.json(new APIResponse(200, null, "Subject added to repeating list"));
 });
@@ -146,6 +156,17 @@ const updateRepeatSubject = asyncHandler(async (req, res, next) => {
   subjectEntry.group = group;
   subjectEntry.lastUpdated = new Date();
 
+  // If student is in first year and group changed to a repeating batch,
+  // ensure we record original/current course batches and update courseName.
+  if (student.currentYear === 1) {
+    if (!student.originalCourseBatch) {
+      student.originalCourseBatch = student.courseName as any;
+    }
+    student.currentCourseBatch = (groupData.course as any) || student.currentCourseBatch;
+    student.courseName = (groupData.course as any) || student.courseName;
+    // Also update assigned group to the new repeating group
+    student.group = group;
+  }
   await student.save();
 
   res.json(new APIResponse(200, subjectEntry, "Repeating subject updated"));
