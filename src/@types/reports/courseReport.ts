@@ -21,6 +21,7 @@ export interface StudentsEntity {
   lastName: string;
   dateOfBirth: string;
   attendance: AttendanceEntity[] | null;
+  isFailed: boolean;
 }
 export interface AttendanceEntity {
   totalAttendance: number;

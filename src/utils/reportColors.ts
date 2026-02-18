@@ -8,4 +8,5 @@ export const reportColors = {
   noDataCell: "FFFFFFFF", // White
   totalsRow: "FFBDD7EE", // Medium blue
   dayHeader: "FFFF6600",
+  failedStudentRow: "FFFFE599",
 };

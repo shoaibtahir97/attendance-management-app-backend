@@ -758,12 +758,32 @@ const getCourseWithSubjectReportV2 = asyncHandler(async (req, res, next) => {
     // Unwind semesters inside the course
     { $unwind: "$semesters" },
 
-    // Lookup students for each group
+    // Lookup students for each group and compute `isFailed` boolean
     {
       $lookup: {
         from: "students",
-        localField: "groupDetails._id",
-        foreignField: "group",
+        let: { groupId: "$groupDetails._id" },
+        pipeline: [
+          { $match: { $expr: { $eq: ["$group", "$$groupId"] } } },
+          {
+            $addFields: {
+              isFailed: {
+                $gt: [
+                  {
+                    $size: {
+                      $filter: {
+                        input: "$repeatingSubjects",
+                        as: "rs",
+                        cond: { $eq: ["$$rs.hasPassed", false] },
+                      },
+                    },
+                  },
+                  0,
+                ],
+              },
+            },
+          },
+        ],
         as: "studentDetails",
       },
     },
@@ -861,6 +881,7 @@ const getCourseWithSubjectReportV2 = asyncHandler(async (req, res, next) => {
             firstName: "$studentDetails.firstName",
             lastName: "$studentDetails.lastName",
             dateOfBirth: "$studentDetails.DOB",
+            isFailed: "$studentDetails.isFailed",
             attendance: "$studentAttendance",
           },
         },
@@ -925,6 +946,7 @@ const getCourseWithSubjectReportV2 = asyncHandler(async (req, res, next) => {
   ]);
 
   const workbook = new ExcelJS.Workbook();
+
   for (const course of courseReport) {
     const { groups, courseName } = course;
     const worksheet = workbook.addWorksheet(courseName);
@@ -1348,6 +1370,27 @@ const getCourseWithSubjectReportV2 = asyncHandler(async (req, res, next) => {
               pattern: "solid",
               fgColor: { argb: reportColors.totalsRow },
             };
+
+            // If student is marked as failed, highlight their identifying columns and summaries
+            if (student.isFailed) {
+              for (let ci = 1; ci <= 4; ci++) {
+                const cell = studentRow.getCell(ci);
+                cell.fill = {
+                  type: "pattern",
+                  pattern: "solid",
+                  fgColor: { argb: reportColors.failedStudentRow },
+                };
+              }
+
+              for (let ci = summaryStartCol; ci <= summaryStartCol + 2; ci++) {
+                const cell = studentRow.getCell(ci);
+                cell.fill = {
+                  type: "pattern",
+                  pattern: "solid",
+                  fgColor: { argb: reportColors.failedStudentRow },
+                };
+              }
+            }
           });
 
           const defaultAttendanceColumnWidth = 10;
