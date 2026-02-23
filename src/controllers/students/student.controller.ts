@@ -70,7 +70,7 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
     ].filter((condition) => condition !== undefined);
   }
 
-  if (isRepeating === "true" && subject && group) {
+  if (subject && group) {
     const groupId = new mongoose.Types.ObjectId(group as string);
     const subjectId = new mongoose.Types.ObjectId(subject as string);
 
@@ -87,22 +87,25 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
       repeatingMatch.hasPassed = hasPassed;
     }
 
-    const noRepeatingSubjectsInGroup: any = {
+    const regularStudentsInGroup: any = {
       group: groupId,
       $or: [
-        { repeatingSubjects: { $exists: false } },
-        { repeatingSubjects: { $size: 0 } },
+        { currentYear: { $ne: 1 } },
+        {
+          repeatingSubjects: {
+            $not: {
+              $elemMatch: { hasPassed: false },
+            },
+          },
+        },
       ],
     };
 
     const repeatingThisSubjectInGroup: any = {
-      $and: [
-        // { currentYear: { $ne: 1 } },
-        { repeatingSubjects: { $elemMatch: repeatingMatch } },
-      ],
+      repeatingSubjects: { $elemMatch: repeatingMatch },
     };
 
-    queryObj.$or = [noRepeatingSubjectsInGroup, repeatingThisSubjectInGroup];
+    queryObj.$or = [regularStudentsInGroup, repeatingThisSubjectInGroup];
   } else {
     if (studentId) queryObj.studentId = studentId;
     if (group) queryObj.group = group;

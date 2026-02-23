@@ -764,15 +764,49 @@ const getCourseWithSubjectReportV2 = asyncHandler(async (req, res, next) => {
         from: "students",
         let: { groupId: "$groupDetails._id" },
         pipeline: [
-          { $match: { $expr: { $eq: ["$group", "$$groupId"] } } },
+          // Include students who are either in the group (but not currentYear 1)
+          // or students who have repeatingSubjects for this group.
+          {
+            $match: {
+              $expr: {
+                $or: [
+                  // include students who belong to this group
+                  { $eq: ["$group", "$$groupId"] },
+                  // include students who are repeating into this group
+                  {
+                    $gt: [
+                      {
+                        $size: {
+                          $filter: {
+                            input: { $ifNull: ["$repeatingSubjects", []] },
+                            as: "rs",
+                            cond: { $eq: ["$$rs.group", "$$groupId"] },
+                          },
+                        },
+                      },
+                      0,
+                    ],
+                  },
+                ],
+              },
+            },
+          },
           {
             $addFields: {
+              // repeatingForGroup contains repeatingSubjects entries that belong to this group
+              repeatingForGroup: {
+                $filter: {
+                  input: { $ifNull: ["$repeatingSubjects", []] },
+                  as: "rs",
+                  cond: { $eq: ["$$rs.group", "$$groupId"] },
+                },
+              },
               isFailed: {
                 $gt: [
                   {
                     $size: {
                       $filter: {
-                        input: "$repeatingSubjects",
+                        input: { $ifNull: ["$repeatingSubjects", []] },
                         as: "rs",
                         cond: { $eq: ["$$rs.hasPassed", false] },
                       },
@@ -797,12 +831,36 @@ const getCourseWithSubjectReportV2 = asyncHandler(async (req, res, next) => {
           studentId: { $toObjectId: "$studentDetails._id" },
           startDate: "$semesters.startDate",
           endDate: "$semesters.endDate",
+          repeatingSubjectIds: {
+            $ifNull: [
+              {
+                $map: {
+                  input: { $ifNull: ["$studentDetails.repeatingForGroup", []] },
+                  as: "r",
+                  in: { $toObjectId: "$$r.subject" },
+                },
+              },
+              [],
+            ],
+          },
         },
         pipeline: [
           {
             $match: {
               $expr: {
                 $in: ["$$studentId", "$records.studentId"],
+              },
+            },
+          },
+          // If the student is repeating into this group for specific subjects,
+          // restrict attendance docs to those subjects. Otherwise allow all subjects.
+          {
+            $match: {
+              $expr: {
+                $or: [
+                  { $eq: [{ $size: "$$repeatingSubjectIds" }, 0] },
+                  { $in: ["$subject", "$$repeatingSubjectIds"] },
+                ],
               },
             },
           },
