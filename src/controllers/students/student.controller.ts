@@ -110,8 +110,8 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
     if (studentId) queryObj.studentId = studentId;
     if (group) queryObj.group = group;
     if (course) queryObj.course = course;
-    if (status) queryObj.status = status;
   }
+  if (status) queryObj.status = status;
 
   const totalStudents = await Student.countDocuments();
   const filteredStudents = await Student.countDocuments(queryObj);
