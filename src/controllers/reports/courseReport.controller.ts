@@ -40,7 +40,10 @@ const getCourseReport = asyncHandler(async (req, res, next) => {
     throw new Error("Group is required");
   }
 
-  const students: IStudent[] = await Student.find({ group: groupId })
+  const students: IStudent[] = await Student.find({
+    group: groupId,
+    status: "active",
+  })
     .populate({
       path: "notes",
       model: "Note",
@@ -205,7 +208,7 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
   // Get student and attendance data
   const students: IStudent[] = await Student.find({
     courseName: courseId,
-    isActive: true,
+    status: "active",
   })
     .populate({ path: "notes", model: "Note", select: "note createdAt" })
     .populate({
@@ -768,6 +771,7 @@ const getCourseWithSubjectReportV2 = asyncHandler(async (req, res, next) => {
           // or students who have repeatingSubjects for this group.
           {
             $match: {
+              status: "active",
               $expr: {
                 $or: [
                   // include students who belong to this group
