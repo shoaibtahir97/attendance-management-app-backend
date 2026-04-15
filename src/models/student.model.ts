@@ -61,7 +61,7 @@ const studentSchema = new Schema<IStudent>(
   {
     firstName: {
       type: String,
-      required: true,
+      required: true
     },
     lastName: {
       type: String,

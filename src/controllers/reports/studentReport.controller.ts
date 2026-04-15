@@ -6,6 +6,7 @@ import {
   format,
 } from "date-fns";
 import ExcelJs, { Anchor } from "exceljs";
+import mongoose from "mongoose";
 import path from "path";
 import { StudentReportData } from "../../@types/reports/studentReport";
 import { Student } from "../../models/student.model";
@@ -596,4 +597,146 @@ const getStudentReport = asyncHandler(async (req, res, next): Promise<any> => {
   // res.json(new APIResponse(200, studentReport));
 });
 
-export { getStudentReport };
+const getStudentResultReport = asyncHandler(
+  async (req, res, next): Promise<any> => {
+    const {
+      studentId,
+      name,
+      group,
+      course,
+      subject,
+      isRepeating,
+      hasPassed: passStatus,
+      status,
+    } = req.query;
+
+    const queryObj: any = {};
+
+    if (name) {
+      const queryName = name as string;
+      queryObj.$or = [
+        {
+          firstName: new RegExp(queryName?.trim()?.toLowerCase(), "i"),
+        },
+        { lastName: new RegExp(queryName as string, "i") },
+      ].filter((condition) => condition !== undefined);
+    }
+
+    if (studentId) queryObj.studentId = studentId;
+    if (group) queryObj.group = new mongoose.Types.ObjectId(group as string);
+    if (course) queryObj.course = new mongoose.Types.ObjectId(course as string);
+
+    if (status) queryObj.status = status;
+
+    console.log("queryObj", queryObj);
+
+    const studentResults = await Student.aggregate([
+      { $match: queryObj },
+      {
+        $lookup: {
+          from: "courses",
+          localField: "courseName",
+          foreignField: "_id",
+          as: "courseDetails",
+        },
+      },
+      { $unwind: "$courseDetails" },
+      {
+        $lookup: {
+          from: "groups",
+          localField: "group",
+          foreignField: "_id",
+          as: "groupDetails",
+        },
+      },
+      { $unwind: "$groupDetails" },
+      {
+        $project: {
+          _id: 0,
+          idNumber: "$studentId",
+          firstName: 1,
+          lastName: 1,
+          course: "$courseDetails.name",
+          year: "$currentYear",
+          cohort: "$courseDetails.intake",
+          group: "$groupDetails.name",
+          result: "$status",
+        },
+      },
+    ]);
+
+    const workbook = new ExcelJs.Workbook();
+    const worksheet = workbook.addWorksheet("Student Results");
+
+    // Add header row
+    const headerRow = worksheet.addRow([
+      "ID Number",
+      "First Name",
+      "Last Name",
+      "Course",
+      "Year",
+      "Cohort",
+      "Group",
+      "Result",
+    ]);
+    headerRow.eachCell((c) => {
+      c.fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: reportColors.header },
+      };
+      c.font = { bold: true };
+      c.alignment = { horizontal: "center", vertical: "middle" };
+      c.border = {
+        top: { style: "thin" },
+        left: { style: "thin" },
+        bottom: { style: "thin" },
+        right: { style: "thin" },
+      };
+    });
+
+    // Add data rows
+    studentResults.forEach((student) => {
+      const dataRow = worksheet.addRow([
+        student.idNumber,
+        student.firstName,
+        student.lastName,
+        student.course,
+        student.year,
+        student.cohort,
+        student.group,
+        student.result,
+      ]);
+      dataRow.eachCell((c) => {
+        c.alignment = { horizontal: "center", vertical: "middle" };
+        c.border = {
+          top: { style: "thin" },
+          left: { style: "thin" },
+          bottom: { style: "thin" },
+          right: { style: "thin" },
+        };
+      });
+    });
+
+    // Auto-fit columns
+    worksheet.columns.forEach((column) => {
+      const lengths = column?.values?.map((v) =>
+        v ? v.toString().length : 0
+      ) as number[];
+      const maxLength = Math.max(
+        ...lengths.filter((v) => typeof v === "number")
+      );
+      column.width = Math.min(Math.max(maxLength + 2, 10), 30);
+    });
+
+    res.setHeader(
+      "Content-Disposition",
+      "attachment; filename=StudentResultReport.xlsx"
+    );
+
+    await workbook.xlsx.write(res);
+    res.end();
+  }
+);
+
+export { getStudentReport, getStudentResultReport };

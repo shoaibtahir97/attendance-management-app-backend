@@ -14,7 +14,10 @@ import {
   getCourseWithSubjectReportV2,
 } from "../controllers/reports/courseReport.controller";
 import { getGroupReport } from "../controllers/reports/groupReport.controller";
-import { getStudentReport } from "../controllers/reports/studentReport.controller";
+import {
+  getStudentReport,
+  getStudentResultReport,
+} from "../controllers/reports/studentReport.controller";
 import {
   downloadWarningLetterReportPdf,
   getWarningLetterReport,
@@ -50,6 +53,8 @@ router
   .get(protect, downloadWarningLetterReportPdf);
 
 router.route("/student").get(protect, getStudentReport);
+
+router.route("/studentresult").get(protect, getStudentResultReport);
 
 router.route("/group/:id").get(protect, getGroupReport);
 
