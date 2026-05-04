@@ -4,15 +4,19 @@ import {
   createGroup,
   getGroups,
   getGroupById,
-  updateGroup,
-  toggleGroupStatus,
   getGroupsList,
+  getMergeEligibility,
+  mergeGroups,
+  toggleGroupStatus,
+  updateGroup,
 } from "../controllers/group.controller";
 
 const router = Router();
 
 router.route("/").post(protect, admin, createGroup).get(protect, getGroups);
 router.route("/list").get(protect, getGroupsList);
+router.post("/merge", protect, admin, mergeGroups);
+router.get("/:id/merge-eligibility", protect, admin, getMergeEligibility);
 
 router
   .route("/:id")
