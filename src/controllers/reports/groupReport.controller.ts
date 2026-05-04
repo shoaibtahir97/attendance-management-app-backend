@@ -7,6 +7,7 @@ import ExcelJs, { Anchor } from "exceljs";
 import mongoose from "mongoose";
 import path from "path";
 import { GroupReportData } from "../../@types/reports/groupReport";
+import { Attendance } from "../../models/attendance.model";
 import { Group } from "../../models/group.model";
 import { asyncHandler } from "../../utils/asyncHandler";
 import { reportColors } from "../../utils/reportColors";
@@ -23,8 +24,9 @@ const getGroupReport = asyncHandler(async (req, res, next): Promise<any> => {
   }
 
   const groupId = new mongoose.Types.ObjectId(id);
+  const groupDoc = await Group.findById(groupId).select("isArchived");
 
-  const groupReport: GroupReportData[] = await Group.aggregate([
+  const buildAggregation = (studentLookupStage: any) => [
     { $match: { _id: { $in: [groupId] } } },
     {
       $lookup: {
@@ -36,14 +38,7 @@ const getGroupReport = asyncHandler(async (req, res, next): Promise<any> => {
     },
     { $unwind: "$courseDetails" },
     { $unwind: "$courseDetails.semesters" },
-    {
-      $lookup: {
-        from: "students",
-        localField: "_id",
-        foreignField: "group",
-        as: "studentDetails",
-      },
-    },
+    studentLookupStage,
     {
       $unwind: "$studentDetails",
     },
@@ -119,7 +114,6 @@ const getGroupReport = asyncHandler(async (req, res, next): Promise<any> => {
         as: "studentAttendance",
       },
     },
-    // Group by semester first, collect all students for that semester
     {
       $group: {
         _id: {
@@ -144,7 +138,6 @@ const getGroupReport = asyncHandler(async (req, res, next): Promise<any> => {
         },
       },
     },
-    // Reformat semesterInfo object
     {
       $project: {
         _id: 0,
@@ -160,7 +153,6 @@ const getGroupReport = asyncHandler(async (req, res, next): Promise<any> => {
         students: 1,
       },
     },
-    // Group again by group to build final structure
     {
       $group: {
         _id: "$groupId",
@@ -179,7 +171,48 @@ const getGroupReport = asyncHandler(async (req, res, next): Promise<any> => {
         },
       },
     },
-  ]);
+  ];
+
+  // Fetch student IDs for archived groups before building the aggregation
+  let archivedGroupStudentIds: any[] = [];
+  if (groupDoc?.isArchived === true) {
+    archivedGroupStudentIds = await Attendance.distinct("records.studentId", {
+      group: groupId,
+    });
+  }
+
+  const studentLookupStage =
+    groupDoc?.isArchived === true
+      ? {
+          $lookup: {
+            from: "students",
+            let: {
+              studentIds: archivedGroupStudentIds,
+            },
+            pipeline: [
+              {
+                $match: {
+                  $expr: {
+                    $in: ["$_id", "$$studentIds"],
+                  },
+                },
+              },
+            ],
+            as: "studentDetails",
+          },
+        }
+      : {
+          $lookup: {
+            from: "students",
+            localField: "_id",
+            foreignField: "group",
+            as: "studentDetails",
+          },
+        };
+
+  const groupReport: GroupReportData[] = await Group.aggregate(
+    buildAggregation(studentLookupStage)
+  );
 
   const workbook = new ExcelJs.Workbook();
   for (const group of groupReport) {
