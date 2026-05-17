@@ -34,8 +34,7 @@ const getAllAttendanceReport = asyncHandler(async (req, res, next) => {
       $lte: new Date(endDate as string),
     };
   }
-  console.log({ matchStage });
-
+  
   const attendance = await Attendance.aggregate([
     {
       $match: matchStage,
