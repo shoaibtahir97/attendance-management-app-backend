@@ -156,37 +156,6 @@ const getCourseReport = asyncHandler(async (req, res, next) => {
   });
 
   res.json(new APIResponse(200, reportData));
-
-  // Add a chart
-  //   const chart = worksheet.addChart({
-  //     type: "bar",
-  //     title: "Overall Attendance",
-  //     data: {
-  //       labels: reportData.map(
-  //         (data) => `${data.studentFirstName} ${data.studentLastName}`
-  //       ),
-  //       datasets: [
-  //         {
-  //           values: reportData.map((data) => parseFloat(data.overallAttendance)),
-  //         },
-  //       ],
-  //     },
-  //   });
-  //   worksheet.addChart(chart);
-
-  // // Save the file
-  // res.setHeader(
-  //   "Content-Type",
-  //   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-  // );
-  // res.setHeader(
-  //   "Content-Disposition",
-  //   `attachment; filename=AttendanceReport_${groupId}.xlsx`
-  // );
-
-  // // Stream the workbook to the client
-  // await workbook.xlsx.write(res);
-  // res.end();
 });
 
 const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
@@ -206,9 +175,15 @@ const getCourseWithGroupsReport = asyncHandler(async (req, res, next) => {
   const groupIds = groups.map((group) => group._id);
 
   // Get student and attendance data
+  // Exclude students who are in foundation year (currentYear === 1) AND have any repeatingSubjects
   const students: IStudent[] = await Student.find({
     courseName: courseId,
     status: "active",
+    $or: [
+      { currentYear: { $ne: 1 } },
+      { repeatingSubjects: { $size: 0 } },
+      { repeatingSubjects: { $exists: false } },
+    ],
   })
     .populate({ path: "notes", model: "Note", select: "note createdAt" })
     .populate({
@@ -773,22 +748,37 @@ const getCourseWithSubjectReportV2 = asyncHandler(async (req, res, next) => {
             $match: {
               status: "active",
               $expr: {
-                $or: [
-                  // include students who belong to this group
-                  { $eq: ["$group", "$$groupId"] },
-                  // include students who are repeating into this group
+                $and: [
                   {
-                    $gt: [
-                      {
-                        $size: {
-                          $filter: {
-                            input: { $ifNull: ["$repeatingSubjects", []] },
-                            as: "rs",
-                            cond: { $eq: ["$$rs.group", "$$groupId"] },
-                          },
+                    $not: {
+                      $and: [
+                        { $eq: ["$currentYear", 1] },
+                        {
+                          $gt: [
+                            { $size: { $ifNull: ["$repeatingSubjects", []] } },
+                            0,
+                          ],
                         },
+                      ],
+                    },
+                  },
+                  {
+                    $or: [
+                      { $eq: ["$group", "$$groupId"] },
+                      {
+                        $gt: [
+                          {
+                            $size: {
+                              $filter: {
+                                input: { $ifNull: ["$repeatingSubjects", []] },
+                                as: "rs",
+                                cond: { $eq: ["$$rs.group", "$$groupId"] },
+                              },
+                            },
+                          },
+                          0,
+                        ],
                       },
-                      0,
                     ],
                   },
                 ],
@@ -1505,319 +1495,6 @@ const getCourseWithSubjectReportV2 = asyncHandler(async (req, res, next) => {
   res.end();
 });
 
-// const getCourseWithFailedStudentsReport = asyncHandler(
-//   async (req, res, next) => {
-//     const { courseId } = req.query;
-//     if (!courseId) {
-//       res.status(400);
-//       throw new Error("Course Id is required");
-//     }
-
-//     const failedStudentsReport: FailedStudents[] = await Course.aggregate([
-//       // 1) Pick the course
-//       { $match: { _id: new mongoose.Types.ObjectId(courseId as string) } },
-
-//       // 2) Bring in students of this course (pipeline-style lookup because of dotted field)
-//       {
-//         $lookup: {
-//           from: "students",
-//           let: { courseId: "$_id" },
-//           pipeline: [
-//             {
-//               $match: {
-//                 $expr: {
-//                   $and: [
-//                     { $eq: ["$courseName", "$$courseId"] },
-//                     {
-//                       $gt: [
-//                         { $size: { $ifNull: ["$repeatingSubjects", []] } },
-//                         1,
-//                       ],
-//                     },
-//                   ],
-//                 },
-//               },
-//             },
-//           ],
-//           as: "students",
-//         },
-//       },
-
-//       // 3) Unwind students and their repeating subjects
-//       { $unwind: "$students" },
-//       { $unwind: "$students.repeatingSubjects" },
-
-//       // (optional) only current repeats (failed)
-//       // { $match: { "students.repeatingSubjects.hasPassed": false } },
-
-//       // 4) Prepare join keys and carry human-readable names
-//       {
-//         $set: {
-//           studentId: "$students._id",
-//           courseStudentId: "$students.studentId",
-//           studentFirstName: "$students.firstName",
-//           studentLastName: "$students.lastName",
-//           // choose what you want for repeatingCohort; here I use student's inActiveSince as you showed
-//           // repeatingCohort: "$students.inActiveSince",
-
-//           subjId: { $toObjectId: "$students.repeatingSubjects.subject" },
-//           grpId: { $toObjectId: "$students.repeatingSubjects.group" },
-//         },
-//       },
-
-//       {
-//         $lookup: {
-//           from: "subjects",
-//           localField: "subjId",
-//           foreignField: "_id",
-//           as: "subjectInfo",
-//         },
-//       },
-//       { $unwind: "$subjectInfo" },
-
-//       {
-//         $lookup: {
-//           from: "groups",
-//           localField: "grpId",
-//           foreignField: "_id",
-//           as: "groupInfo",
-//         },
-//       },
-//       { $unwind: "$groupInfo" },
-
-//       // 5) Lookup attendance for each subject+group
-//       {
-//         $lookup: {
-//           from: "attendances",
-//           let: { subjId: "$subjId", grpId: "$grpId", studentId: "$studentId" },
-//           pipeline: [
-//             {
-//               $match: {
-//                 $expr: {
-//                   $and: [
-//                     { $eq: ["$subject", "$$subjId"] },
-//                     { $eq: ["$group", "$$grpId"] },
-//                   ],
-//                 },
-//               },
-//             },
-//             {
-//               $project: {
-//                 _id: 1,
-//                 date: 1,
-//                 studentRecord: {
-//                   $filter: {
-//                     input: "$records",
-//                     as: "record",
-//                     cond: { $eq: ["$$record.studentId", "$$studentId"] },
-//                   },
-//                 },
-//               },
-//             },
-//             {
-//               $addFields: {
-//                 status: {
-//                   $cond: [
-//                     { $gt: [{ $size: "$studentRecord" }, 0] },
-//                     { $arrayElemAt: ["$studentRecord.status", 0] },
-//                     "N/A",
-//                   ],
-//                 },
-//               },
-//             },
-//             {
-//               $project: { _id: 1, date: 1, status: 1 },
-//             },
-//           ],
-//           as: "attendance",
-//         },
-//       },
-
-//       // 6) Compute totals
-//       {
-//         $addFields: {
-//           totalClasses: { $size: "$attendance" },
-//           totalPresent: {
-//             $size: {
-//               $filter: {
-//                 input: "$attendance",
-//                 as: "att",
-//                 cond: { $eq: ["$$att.status", "present"] },
-//               },
-//             },
-//           },
-//         },
-//       },
-
-//       // 7) Reshape per repeating subject
-//       {
-//         $group: {
-//           _id: {
-//             courseId: "$_id",
-//             courseName: "$name", // carry original course name
-//             studentId: "$courseStudentId",
-//             firstName: "$studentFirstName",
-//             lastName: "$studentLastName",
-//           },
-//           repeatingSubjects: {
-//             $push: {
-//               subjectName: "$subjectInfo.name",
-//               groupName: "$groupInfo.name",
-//               hasPassed: "$students.repeatingSubjects.hasPassed",
-//               attendance: "$attendance",
-//               totalClasses: "$totalClasses",
-//               totalPresent: "$totalPresent",
-//             },
-//           },
-//         },
-//       },
-
-//       // 8) Group again to get course at header
-//       {
-//         $group: {
-//           _id: { courseId: "$_id.courseId", courseName: "$_id.courseName" },
-//           students: {
-//             $push: {
-//               studentId: "$_id.studentId",
-//               firstName: "$_id.firstName",
-//               lastName: "$_id.lastName",
-//               repeatingSubjects: "$repeatingSubjects",
-//             },
-//           },
-//         },
-//       },
-
-//       // 9) Final reshape
-//       {
-//         $project: {
-//           _id: 0,
-//           courseId: "$_id.courseId",
-//           courseName: "$_id.courseName",
-//           students: 1,
-//         },
-//       },
-//     ]);
-
-//     const workbook = new ExcelJS.Workbook();
-//     if (failedStudentsReport.length > 0) {
-//       for (const report of failedStudentsReport) {
-//         const { courseName, students } = report;
-//         const worksheet = workbook.addWorksheet("Repeating Students");
-
-//         const sortedDates = Array.from(
-//           new Set(
-//             students.flatMap((s) =>
-//               s.repeatingSubjects.flatMap(
-//                 (rs) => rs.attendance.map((a) => a.date) // use only YYYY-MM-DD
-//               )
-//             )
-//           )
-//         ).sort();
-
-//         // Add course name as header row (merged)
-//         worksheet.mergeCells("A1", "H1");
-//         worksheet.getCell("A1").value = `Course Name: ${courseName}`;
-//         worksheet.getCell("A1").font = { bold: true, size: 14 };
-
-//         // Prepare table header
-//         const headerRow = [
-//           "Student ID",
-//           "Student Name",
-//           "Subject",
-//           "Group",
-//           "Total Classes",
-//           "Total Present",
-//           "Percentage %",
-//           "Has Passed",
-//           ...sortedDates,
-//         ];
-//         worksheet.addRow(headerRow);
-
-//         let startRow = 3;
-
-//         // 3. Populate data
-//         students.forEach((student) => {
-//           const studentName = `${student.firstName} ${student.lastName}`;
-
-//           student.repeatingSubjects.forEach((subject) => {
-//             const percentage =
-//               subject.totalClasses > 0
-//                 ? Math.round(
-//                     (subject.totalPresent / subject.totalClasses) * 100
-//                   )
-//                 : 0;
-
-//             const row = worksheet.addRow([
-//               student.studentId,
-//               studentName,
-//               subject.subjectName,
-//               subject.groupName,
-//               subject.totalClasses,
-//               subject.totalPresent,
-//               `${percentage}%`,
-//               subject.hasPassed ? "✅" : "❌",
-//               ...sortedDates.map((date) => {
-//                 const entry = subject.attendance.find((a) => a.date === date);
-//                 if (!entry) return "N/A";
-//                 if (entry.status.toLowerCase() === "present") return "P";
-//                 if (entry.status.toLowerCase() === "absent") return "A";
-//                 return "N/A";
-//               }),
-//             ]);
-
-//             // ✅ Color formatting for attendance
-//             sortedDates.forEach((date, idx) => {
-//               const cell = row.getCell(9 + idx); // attendance starts at col I (9)
-//               if (cell.value === "P")
-//                 cell.fill = {
-//                   type: "pattern",
-//                   pattern: "solid",
-//                   fgColor: { argb: "C6EFCE" },
-//                 }; // green
-//               if (cell.value === "A")
-//                 cell.fill = {
-//                   type: "pattern",
-//                   pattern: "solid",
-//                   fgColor: { argb: "FFC7CE" },
-//                 }; // red
-//               if (cell.value === "N/A")
-//                 cell.fill = {
-//                   type: "pattern",
-//                   pattern: "solid",
-//                   fgColor: { argb: "E7E6E6" },
-//                 }; // gray
-//             });
-//           });
-
-//           // Merge StudentId + Name cells vertically if >1 subject
-//           const subjectsCount = student.repeatingSubjects.length;
-//           if (subjectsCount > 1) {
-//             worksheet.mergeCells(
-//               `A${startRow}:A${startRow + subjectsCount - 1}`
-//             );
-//             worksheet.mergeCells(
-//               `B${startRow}:B${startRow + subjectsCount - 1}`
-//             );
-//           }
-//           startRow += subjectsCount;
-//         });
-//       }
-//     }
-
-//     res.setHeader(
-//       "Content-Type",
-//       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-//     );
-//     res.setHeader(
-//       "Content-Disposition",
-//       `attachment; filename=${failedStudentsReport[0]?.courseName}.xlsx`
-//     );
-
-//     await workbook.xlsx.write(res);
-//     res.end();
-//   }
-// );
-
 const getCourseWithFailedStudentsReport = asyncHandler(
   async (req, res, next) => {
     const { courseId } = req.query;
@@ -2303,5 +1980,6 @@ export {
   getCourseWithFailedStudentsReport,
   getCourseWithGroupsReport,
   getCourseWithSubjectReport,
-  getCourseWithSubjectReportV2,
+  getCourseWithSubjectReportV2
 };
+

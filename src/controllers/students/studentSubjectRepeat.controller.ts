@@ -177,6 +177,11 @@ const toggleRepeatSubjectStatus = asyncHandler(async (req, res, next) => {
   res.json(new APIResponse(200, null, "Subject marked as passed"));
 });
 
+// @desc Delete Repeating Subject
+// @route DELETE api/v1/students/:id/repeatsubjects/passed
+// @access Private/Admin
+
+
 // const addBulkRepeatSubjects = asyncHandler(async (req, res, next) => {
 //   const files = req.files as { [fieldname: string]: Express.Multer.File[] };
 //   const file = files?.registerBulkStudents?.[0]?.path;
