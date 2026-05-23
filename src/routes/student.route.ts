@@ -10,8 +10,8 @@ import {
   updateStudentsStatus,
 } from "../controllers/students/student.controller.js";
 import {
-  addBulkRepeatSubjects,
   addStudentRepeatSubject,
+  deleteRepeatSubject,
   toggleRepeatSubjectStatus,
   updateRepeatSubject,
 } from "../controllers/students/studentSubjectRepeat.controller.js";
@@ -40,15 +40,6 @@ router
 router.route("/status").put(protect, admin, updateStudentsStatus);
 
 router
-  .route("/addbulkrepeatsubjects")
-  .post(
-    protect,
-    admin,
-    upload.fields([{ name: "uploadFailedStudents" }]),
-    addBulkRepeatSubjects
-  );
-
-router
   .route("/:id")
   .get(protect, getStudentById)
   .put(protect, admin, updateStudent);
@@ -61,5 +52,9 @@ router
 router
   .route("/:id/repeatsubjects/passed")
   .patch(protect, admin, toggleRepeatSubjectStatus);
+
+router
+  .route("/:id/repeatsubjects/delete")
+  .delete(protect, admin, deleteRepeatSubject);
 
 export default router;
