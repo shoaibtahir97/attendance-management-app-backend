@@ -61,13 +61,21 @@ const getStudents = asyncHandler(async (req, res): Promise<any> => {
   const queryObj: any = {};
 
   if (name) {
-    const queryName = name as string;
+    const queryName = (name as string).trim();
+    const parts = queryName.split(/\s+/);
+
     queryObj.$or = [
-      {
-        firstName: new RegExp(queryName?.trim()?.toLowerCase(), "i"),
-      },
-      { lastName: new RegExp(queryName as string, "i") },
-    ].filter((condition) => condition !== undefined);
+      { firstName: new RegExp(queryName, "i") },
+      { lastName: new RegExp(queryName, "i") },
+      { email: new RegExp(queryName, "i") },
+    ];
+
+    if (parts.length >= 2) {
+      queryObj.$or.push({
+        firstName: new RegExp(parts[0]!, "i"),
+        lastName: new RegExp(parts.slice(1).join(" "), "i"),
+      });
+    }
   }
 
   if (subject && group) {
