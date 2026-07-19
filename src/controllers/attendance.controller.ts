@@ -4,6 +4,54 @@ import { Attendance } from "../models/attendance.model";
 import { APIResponse } from "../utils/APIResponse";
 import { asyncHandler } from "../utils/asyncHandler";
 
+// @desc   Fetch All attendance
+// @route  GET /api/v1/attendance/all
+// @access Private
+const getAllAttendance = asyncHandler(async (req, res): Promise<any> => {
+  const { startDate, endDate, subject, group } = req.query;
+
+  if (!startDate || !endDate) {
+    res.status(400);
+    throw new Error("Start date and End date are required");
+  }
+
+  const parsedStartDate = new Date(startDate as string);
+  const parsedEndDate = new Date(endDate as string);
+
+  if (isNaN(parsedStartDate.getTime()) || isNaN(parsedEndDate.getTime())) {
+    res.status(400);
+    throw new Error("Invalid date format");
+  }
+
+  // Set boundaries
+  parsedStartDate.setHours(0, 0, 0, 0);
+  parsedEndDate.setHours(23, 59, 59, 999);
+
+  const attendance = await Attendance.find({
+    ...(group && { group }),
+    ...(subject && { subject }),
+    date: {
+      $gte: parsedStartDate,
+      $lte: parsedEndDate,
+    },
+  })
+    .sort({ date: 1 }) // optional: oldest to newest
+    .lean();
+
+  const updatedAttendance = attendance.map(
+    ({ group, subject, _id, date, startTime, endTime }) => ({
+      group,
+      subject,
+      id: _id,
+      date,
+      startTime,
+      endTime,
+    })
+  );
+
+  return res.json(new APIResponse(200, updatedAttendance));
+});
+
 // @desc   Fetch marked attendance
 // @route  GET /api/v1/attendance
 // @access Private
@@ -167,4 +215,4 @@ const deleteAttendance = asyncHandler(async (req, res) => {
   res.json(new APIResponse(200, null, "Attendance reset successfully"));
 });
 
-export { deleteAttendance, getAttendance, markAttendance };
+export { deleteAttendance, getAllAttendance, getAttendance, markAttendance };

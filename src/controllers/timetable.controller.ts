@@ -294,7 +294,7 @@ const uploadTimeTable = asyncHandler(async (req, res, next): Promise<any> => {
 });
 
 // @desc Get All Timetable
-// @route POST /api/v1/calendar
+// @route GET /api/v1/calendar
 // @access Private/Admin
 const getAllTimeTables = asyncHandler(async (req, res, next): Promise<any> => {
   const { day } = req.query;
