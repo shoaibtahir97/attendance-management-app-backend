@@ -35,11 +35,6 @@ const getAllAttendance = asyncHandler(async (req, res): Promise<any> => {
       $lte: parsedEndDate,
     },
   })
-    .populate({
-      path: "records.studentId",
-      select: "firstName lastName studentId repeatingSubjects",
-      model: "Student",
-    })
     .sort({ date: 1 }) // optional: oldest to newest
     .lean();
 
