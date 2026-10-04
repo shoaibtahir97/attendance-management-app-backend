@@ -61,7 +61,7 @@ const courseSchema = new Schema<ICourse>(
       type: Date,
       required: true,
     },
-    type: { type: String, required: true, enum: ["BSc", "HND"] },
+    type: { type: String, required: true, enum: ["BSc", "HND", "NCC"] },
     duration: { type: Number, required: true },
     semesters: [semesterSchema],
   },

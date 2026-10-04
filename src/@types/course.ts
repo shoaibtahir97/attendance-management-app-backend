@@ -4,7 +4,7 @@ export interface ICourse extends Document {
   _id?: Types.ObjectId;
   name: string;
   intake: Date;
-  type: "BSc" | "HND";
+  type: "BSc" | "HND" | "NCC";
   duration: number;
   semesters: Semester[];
 }
