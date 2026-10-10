@@ -91,20 +91,22 @@ const getAttendance = asyncHandler(async (req, res): Promise<any> => {
   if (attendance) {
     const updatedAttendance = {
       ...attendance,
-      records: attendance.records.map((record: any) => ({
-        ...record,
-        studentId: {
-          firstName: record.studentId.firstName,
-          lastName: record.studentId.lastName,
-          studentId: record.studentId.studentId,
-          _id: record.studentId._id,
-          isRepeating: record?.studentId?.repeatingSubjects?.some(
-            (repSub: any) =>
-              String(repSub.subject) === String(subject) &&
-              repSub.hasPassed === false
-          ),
-        },
-      })),
+      records: attendance.records
+        .filter((record: any) => record.studentId)
+        .map((record: any) => ({
+          ...record,
+          studentId: {
+            firstName: record.studentId.firstName,
+            lastName: record.studentId.lastName,
+            studentId: record.studentId.studentId,
+            _id: record.studentId._id,
+            isRepeating: record.studentId.repeatingSubjects?.some(
+              (repSub: any) =>
+                String(repSub.subject) === String(subject) &&
+                repSub.hasPassed === false
+            ),
+          },
+        })),
     };
 
     return res.json(new APIResponse(200, updatedAttendance));
