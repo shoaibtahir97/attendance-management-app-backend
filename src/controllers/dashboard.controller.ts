@@ -1,83 +1,81 @@
-import { TimeTable } from "../models/timeTable.model";
+import dayjs from "dayjs";
 import { APIResponse } from "../utils/APIResponse";
 import { asyncHandler } from "../utils/asyncHandler";
+import {
+  buildAttendance,
+  buildTimetable,
+  countActiveTeachers,
+  getLowAttendanceStudents,
+  getRunningCourses,
+  getScopeGroups,
+  getStudentStatus,
+  getWeekRange,
+  getWeekSessions,
+} from "../utils/dashboard.helpers";
 
-// @desc Get Dashboard
-// @route GET /api/v1/dashboard
+// @desc Get Dashboard (admin: system-wide, teacher: own groups and sessions)
+// @route GET /api/v1/dashboard?weekStart=YYYY-MM-DD&threshold=75
 // @access Private
 
 const getDashboard = asyncHandler(async (req, res): Promise<any> => {
-  const { _id } = req.user;
+  const { _id, role } = req.user;
+  const isAdmin = role === "admin";
 
-  const timeTable = await TimeTable.aggregate([
-    { $unwind: "$entries" },
+  const { weekStart, threshold: thresholdQuery } = req.query;
 
-    // Match the specific teacher by _id
-    { $match: { "entries.teacher": _id } },
+  if (weekStart && !dayjs(String(weekStart)).isValid()) {
+    res.status(400);
+    throw new Error("weekStart must be a valid date");
+  }
+  const threshold = thresholdQuery === undefined ? 75 : Number(thresholdQuery);
+  if (Number.isNaN(threshold) || threshold < 0 || threshold > 100) {
+    res.status(400);
+    throw new Error("threshold must be a number between 0 and 100");
+  }
 
-    // Populate the group name
-    {
-      $lookup: {
-        from: "groups", // The collection name for groups
-        localField: "group",
-        foreignField: "_id",
-        as: "group",
-      },
-    },
-    { $unwind: "$group" }, // Unwind to get a single group object instead of an array
+  const range = getWeekRange(weekStart ? dayjs(String(weekStart)).toDate() : undefined);
+  // Teachers only see sessions they taught themselves
+  const teacherId = isAdmin ? undefined : _id;
 
-    // Populate the subject name inside entries
-    {
-      $lookup: {
-        from: "subjects", // The collection name for subjects
-        localField: "entries.subject",
-        foreignField: "_id",
-        as: "entries.subject",
-      },
-    },
-    { $unwind: "$entries.subject" }, // Unwind to get a single subject object
+  const groups = await getScopeGroups(role, _id);
+  const groupIds = groups.map((g) => g._id);
 
-    // Populate the teacher name inside entries
-    {
-      $lookup: {
-        from: "users", // The collection name for teachers
-        localField: "entries.teacher",
-        foreignField: "_id",
-        as: "entries.teacher",
-      },
-    },
-    { $unwind: "$entries.teacher" }, // Unwind to get a single teacher object
+  const [studentStatus, sessions, lowAttendanceStudents, courses, activeTeachers] =
+    await Promise.all([
+      getStudentStatus(groupIds, isAdmin),
+      getWeekSessions(groupIds, range, teacherId),
+      getLowAttendanceStudents(groupIds, threshold, teacherId),
+      getRunningCourses(groups, isAdmin),
+      isAdmin ? countActiveTeachers() : Promise.resolve(null),
+    ]);
 
-    // Group the results back by timetable `_id`
-    {
-      $group: {
-        _id: "$_id",
-        group: { $first: { _id: "$group._id", name: "$group.name" } }, // Keep the group _id and name
-        entries: {
-          $push: {
-            _id: "$entries._id",
-            dayOfWeek: "$entries.dayOfWeek",
-            startTime: "$entries.startTime",
-            endTime: "$entries.endTime",
-            subject: {
-              _id: "$entries.subject._id",
-              name: "$entries.subject.name",
-            }, // Keep the subject _id and name
-            teacher: {
-              _id: "$entries.teacher._id",
-              firstName: "$entries.teacher.firstName",
-              lastName: "$entries.teacher.lastName",
-            }, // Keep teacher _id and name
-          },
-        },
-        createdAt: { $first: "$createdAt" },
-        updatedAt: { $first: "$updatedAt" },
-      },
-    },
-  ]);
+  const attendance = buildAttendance(sessions, groups, range);
+  const { timetable, classesThisWeek } = await buildTimetable(
+    groupIds,
+    range,
+    sessions,
+    teacherId
+  );
 
   const response = {
-    timeTable,
+    generatedAt: new Date(),
+    role,
+    weekRange: range,
+    summary: {
+      activeStudents:
+        studentStatus.chart.find((s) => s.status === "active")?.count ?? 0,
+      activeGroups: groups.length,
+      runningCourses: courses.table.length,
+      activeTeachers,
+      classesThisWeek: classesThisWeek.table.length,
+      sessionsMarkedThisWeek: classesThisWeek.table.filter((r) => r.marked).length,
+      overallAttendancePct: attendance.overall.pct,
+    },
+    studentStatus,
+    attendance: { ...attendance, lowAttendanceStudents, threshold },
+    timetable,
+    classesThisWeek,
+    courses,
   };
 
   res.json(new APIResponse(200, response));
