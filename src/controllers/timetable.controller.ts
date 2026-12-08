@@ -57,6 +57,27 @@ const uploadTimeTable = asyncHandler(async (req, res, next): Promise<any> => {
         throw new Error(`All fields must be filled on row ${index + 2}`);
       }
 
+      const formattedStartTime = convertExcelTime(startTime);
+      const formattedEndTime = convertExcelTime(endTime);
+
+      if (!formattedStartTime) {
+        throw new Error(
+          `Start time "${startTime}" is not valid on row ${index + 2} (expected HH:mm)`
+        );
+      }
+
+      if (!formattedEndTime) {
+        throw new Error(
+          `End time "${endTime}" is not valid on row ${index + 2} (expected HH:mm)`
+        );
+      }
+
+      if (formattedEndTime <= formattedStartTime) {
+        throw new Error(
+          `End time must be after start time on row ${index + 2}`
+        );
+      }
+
       if (group.includes(",")) {
         const [subjectResult, teacherResult] = await Promise.all([
           await Subject.findOne(
@@ -150,12 +171,13 @@ const uploadTimeTable = asyncHandler(async (req, res, next): Promise<any> => {
           if (!groupId) {
             throw new Error(`Group: ${grp} on row ${index + 2} does not exist`);
           }
+
           const newEntry = {
             dayOfWeek: dayOfWeek?.trim(),
             subject: subjectId,
             teacher: teacherId,
-            startTime: convertExcelTime(startTime),
-            endTime: convertExcelTime(endTime),
+            startTime: formattedStartTime,
+            endTime: formattedEndTime,
             room,
           };
           bulkOperations.push({
@@ -260,8 +282,8 @@ const uploadTimeTable = asyncHandler(async (req, res, next): Promise<any> => {
             .toLowerCase()}`,
           subject: subjectId,
           teacher: teacherId,
-          startTime: convertExcelTime(startTime),
-          endTime: convertExcelTime(endTime),
+          startTime: formattedStartTime,
+          endTime: formattedEndTime,
           room,
         };
         bulkOperations.push({
@@ -292,6 +314,34 @@ const uploadTimeTable = asyncHandler(async (req, res, next): Promise<any> => {
     throw new Error(err.message);
   }
 });
+
+// Picks the semester to show for a course on the given date.
+// 1. A single-semester course always uses that semester.
+// 2. The semester that contains today.
+// 3. If today is outside every semester (e.g. before the intake starts or after it ends),
+//    fall back to the nearest upcoming semester, or else the most recently ended one,
+//    so the response never comes back with undefined dates.
+const pickCurrentSemester = (
+  semesters: any[] | undefined,
+  today: Date
+): any | undefined => {
+  if (!semesters || semesters.length === 0) return undefined;
+  if (semesters.length === 1) return semesters[0];
+
+  const t = today.getTime();
+  const start = (s: any) => new Date(s.startDate).getTime();
+  const end = (s: any) => new Date(s.endDate).getTime();
+
+  const containing = semesters.find((s) => t >= start(s) && t <= end(s));
+  if (containing) return containing;
+
+  const upcoming = semesters
+    .filter((s) => start(s) > t)
+    .sort((a, b) => start(a) - start(b));
+  if (upcoming.length > 0) return upcoming[0];
+
+  return [...semesters].sort((a, b) => end(b) - end(a))[0];
+};
 
 // @desc Get All Timetable
 // @route GET /api/v1/calendar
@@ -404,12 +454,9 @@ const getAllTimeTables = asyncHandler(async (req, res, next): Promise<any> => {
       });
 
     const updatedData = timeTables.map((timetable: any) => {
-      const currentSemester = timetable.group.course.semesters?.find(
-        (semester: any) => {
-          return (
-            todayDate >= semester.startDate && todayDate <= semester.endDate
-          );
-        }
+      const currentSemester = pickCurrentSemester(
+        timetable.group.course.semesters,
+        todayDate
       );
 
       return {

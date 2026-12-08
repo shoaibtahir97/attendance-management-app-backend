@@ -15,11 +15,34 @@ const parseExcelDate = (value: any): Date | null => {
   }
 };
 
-const convertExcelTime = (excelTime: number): string => {
-  const totalSeconds = Math.floor(excelTime * 24 * 60 * 60); // Convert Excel time to total seconds
-  const hours = Math.floor(totalSeconds / 3600); // Get hours
-  const minutes = Math.floor((totalSeconds % 3600) / 60); // Get minutes
-  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`; // Format to HH:mm
+const TIME_STRING_REGEX = /^([01]?\d|2[0-3]):([0-5]\d)$/;
+
+const formatHoursMinutes = (hours: number, minutes: number): string =>
+  `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+
+/**
+ * Normalises a timetable time cell to "HH:mm".
+ * Accepts an Excel time serial (fraction of a day, e.g. 0.395833 -> "09:30")
+ * or a text value such as "09:30" / "9:30".
+ * Returns null when the value is not a valid time of day.
+ */
+const convertExcelTime = (value: unknown): string | null => {
+  if (typeof value === "number") {
+    if (!Number.isFinite(value) || value < 0 || value >= 1) return null;
+    // Round to the nearest minute; flooring seconds turns 09:30 into 09:29
+    // because of floating point error in the Excel fraction.
+    const totalMinutes = Math.round(value * 24 * 60);
+    if (totalMinutes >= 24 * 60) return null;
+    return formatHoursMinutes(Math.floor(totalMinutes / 60), totalMinutes % 60);
+  }
+
+  if (typeof value === "string") {
+    const match = TIME_STRING_REGEX.exec(value.trim());
+    if (!match) return null;
+    return formatHoursMinutes(Number(match[1]), Number(match[2]));
+  }
+
+  return null;
 };
 
 function getWeekNumber(date: Date, startDate: Date): number {
